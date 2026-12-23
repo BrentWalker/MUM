@@ -6,7 +6,8 @@ class Deck extends AudioWorkletProcessor{
     this.tl=new Float32Array(HS);this.tr=new Float32Array(HS);this.hl=new Float32Array(HS);this.hr=new Float32Array(HS);this.hi=HS;this.prev=-1;
     this.ll=this.lr=0;this.dl=this.dr=0;this.brk=false;this.g=0;this.tick=0;
     this.port.onmessage=e=>{const m=e.data;
-      if(m.load){this.F=m.load;this.V=[new Int16Array(m.load[0].length),new Int16Array(m.load[0].length)];this.n=m.load[0].length;this.done=new Uint8Array(Math.ceil(this.n/HS)+1);this.pos=0;this.on=false;this.cut();}
+      if(m.load){this.F=m.load.F;this.n=m.load.n;this.V=[new Int16Array(this.n),new Int16Array(this.n)];this.done=new Uint8Array(Math.ceil(this.n/HS)+1);this.pos=0;this.on=false;this.cut();}
+      if('F'in m){this.F=m.F;this.cut();} // the full track comes and goes, the vocals stay
       if(m.part){this.V[0].set(m.part.L,m.part.at);this.V[1].set(m.part.R,m.part.at);const a=Math.floor(m.part.at/HS),b=Math.ceil((m.part.at+m.part.L.length)/HS);this.done.fill(1,a,b);}
       if('seek'in m){this.pos=Math.max(0,Math.min(this.n-1,m.seek));this.cut();}
       if('on'in m){this.on=m.on;if(m.on)this.cut();}
@@ -16,7 +17,7 @@ class Deck extends AudioWorkletProcessor{
       if('full'in m&&m.full!==this.full){this.full=m.full;this.cut();}
       this.tick=1e9;};}
   cut(){this.brk=true;this.hi=HS;this.prev=-1;}
-  at(c,i){if(i<0||i>=this.n)return 0;return(!this.full&&this.done[(i/HS)|0]?this.V[c][i]:this.F[c][i])/32768;}
+  at(c,i){if(i<0||i>=this.n)return 0;const v=this.done[(i/HS)|0];return this.F&&(this.full||!v)?this.F[c][i]/32768:v?this.V[c][i]/32768:0;}
   // next 20 ms of stretched sound
   hop(sp){const t=Math.round(this.pos);let s=t;
     if(this.prev<0){for(let i=0;i<HS;i++){const w=1-this.win[i];this.tl[i]=this.at(0,t+i)*w;this.tr[i]=this.at(1,t+i)*w;}}
@@ -35,7 +36,7 @@ class Deck extends AudioWorkletProcessor{
     return b+.5*f*(d-a+f*(2*a-5*b+4*d-e+f*(3*(b-d)+e-a)));}
   process(_,out){const l=out[0][0],r=out[0][1]||l,N=l.length,sp=this.rate*(1+this.bend);
     for(let i=0;i<N;i++){let a=0,b=0;
-      if(this.on&&this.F){
+      if(this.on&&this.n){
         if(this.lock){if(this.hi>=HS)this.hop();a=this.hl[this.hi];b=this.hr[this.hi];this.hi++;}
         else{a=this.cub(0,this.pos);b=this.cub(1,this.pos);}
         this.pos+=sp;if(this.pos>=this.n){this.pos=this.n-1;this.on=false;this.brk=true;}}

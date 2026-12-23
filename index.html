@@ -124,7 +124,7 @@ let pos=0,posAt=0,on=false,bend=0,erase=false;
 const st={rate:1,range:8,lock:true,full:false};
 const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 // what MUM was doing, kept so a sudden stop can be traced
-const V='0.1.3';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
+const V='0.1.4';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
 function phase(p){try{if(p)localStorage.mumPhase=p;else delete localStorage.mumPhase;}catch(e){}}
 phase('');
 const phaseNow=()=>worker?'stripping':on?'playing':clip?'idle':'';
@@ -151,25 +151,38 @@ const now=()=>clip?Math.min(clip.n-1,pos+(on?(performance.now()-posAt)/1000*SR*s
 /* video follows the sound */
 // seeks are rare on purpose: a phone that is asked to seek over and over runs out of memory and drops the page
 let lastSeek=0,seekT=-1,gap=500,rateAt=0,rateFor=0;
-function vseek(t){lastSeek=performance.now();seekT=t;vid.currentTime=t;}
+const vend=()=>(vid.duration||1e9)-.2; // the video is parked just short of its end: once it truly ends, iPhones can refuse to start it again
+function vseek(t){lastSeek=performance.now();seekT=t;vid.currentTime=Math.min(t,vend());}
+// from a standstill, wait for the picture to land on the new spot before rolling
+let rollT;
+function vroll(t){clearTimeout(rollT);const c=clip,go=()=>{clearTimeout(rollT);vid.onseeked=null;if(on&&clip===c&&!loading)vid.play().catch(()=>{});};
+  if(vid.ended||vid.paused){vid.pause();rolling=performance.now();vid.onseeked=()=>{rolling=0;go();};vseek(t);rollT=setTimeout(()=>{rolling=0;go();},700);}
+  else{vseek(t);}}
+let rolling=0;
+// count real pictures, since the clock can run while the picture is stuck
+let frames=0,seenF=0,fAt=0;const RV='requestVideoFrameCallback'in HTMLVideoElement.prototype;
+if(RV){const f=()=>{frames++;vid.requestVideoFrameCallback(f);};vid.requestVideoFrameCallback(f);}
 // if the picture stops while the sound runs, wake it: first a restart in place, then a fresh load of the video
 let vT=-1,vAt=0,kicks=0,loading=0;
 function wake2(t,p){
-  if(vid.currentTime!==vT){vT=vid.currentTime;vAt=p;if(p-kickAt>3000)kicks=0;return false;}
-  if(p-vAt<900||p-loading<4000||t>=(vid.duration||1e9)-.25)return false;
+  if(frames!==seenF){seenF=frames;fAt=p;}
+  const blind=RV&&p-fAt>2000&&p-kickAt>Math.min(12000,2000*2**kicks);
+  if(vid.currentTime!==vT){vT=vid.currentTime;vAt=p;if(!blind){if(p-kickAt>15000)kicks=0;return false;}}
+  if((p-vAt<900&&!blind)||p-loading<4000||t>=vend()-.1)return false;
   kicks++;kickAt=vAt=p;gap=500;rateFor=0;
   if(kicks%2){vid.pause();vid.playbackRate=1;vseek(t+.1);vid.play().catch(()=>{});}
-  else{loading=p;const c=clip,u=vid.src;vid.onloadeddata=()=>{vid.onloadeddata=null;loading=0;vAt=performance.now();if(clip!==c)return;vseek((now()+c.off)/SR+.1);if(on)vid.play().catch(()=>{});};vid.src=u;vid.load();}
+  else{loading=p;const c=clip,u=vid.src;vid.onloadeddata=()=>{vid.onloadeddata=null;loading=0;vAt=fAt=performance.now();if(clip!==c)return;if(on)vroll((now()+c.off)/SR+.1);else vseek((now()+c.off)/SR);};vid.src=u;vid.load();}
   return true;}
 let kickAt=0;
 function follow(){
   if(!clip||document.hidden)return;const t=(now()+clip.off)/SR,e=t-vid.currentTime,p=performance.now();
-  if(on){if(wake2(t,p)||p-loading<4000)return;if(vid.paused&&!vid.ended)vid.play().catch(()=>{});
-    if(Math.abs(e)>.35){if(t<(vid.duration||1e9)-.1&&(!vid.seeking||p-lastSeek>1500)&&p-lastSeek>gap){gap=Math.min(6000,gap*2);vseek(t+.08);}}
+  if(on){if(t>=vend()){if(!vid.paused)vid.pause();vAt=fAt=p;return;}
+    if(rolling||wake2(t,p)||p-loading<4000)return;if(vid.paused||vid.ended){vAt=fAt=p;vroll(t+.05);return;}
+    if(Math.abs(e)>.35){if((!vid.seeking||p-lastSeek>1500)&&p-lastSeek>gap){gap=Math.min(6000,gap*2);vseek(t+.08);}}
     else{if(Math.abs(e)<.1&&p-lastSeek>1500)gap=500;
       const b=st.rate*(1+bend),r=Math.max(.25,Math.min(4,b*(1+(Math.abs(e)<.04?0:Math.max(-.12,Math.min(.12,e))))));
       if((Math.abs(b-rateFor)>.004&&p-rateAt>100)||(Math.abs(vid.playbackRate-r)>.015&&p-rateAt>600)){vid.playbackRate=r;rateAt=p;rateFor=b;}}}
-  else{vAt=p;if(!vid.paused)vid.pause();if(Math.abs(t-seekT)>.015&&!vid.seeking&&p-lastSeek>90)vseek(t);}}
+  else{vAt=fAt=p;if(!vid.paused)vid.pause();if(Math.abs(t-seekT)>.015&&!vid.seeking&&p-lastSeek>90)vseek(t);}}
 setInterval(follow,60);
 vid.preservesPitch=vid.webkitPreservesPitch=false; // it is muted, so skip that work at big tempo changes
 
@@ -178,8 +191,8 @@ function playUI(){phase(phaseNow());$('bPlay').classList.toggle('on',on);
 async function setPlay(v,seek){if(!clip)return;const c=clip;await audio();if(c!==clip)return;
   if(seek===undefined&&v&&now()>=clip.n-2)seek=0;
   const m={on:v};if(seek!==undefined){m.seek=seek;pos=seek;}else pos=now();
-  posAt=performance.now();on=v;send(m);if(seek!==undefined){gap=500;vseek((seek+clip.off)/SR);}
-  if(v)vid.play().catch(()=>{});playUI();}
+  posAt=performance.now();on=v;send(m);if(seek!==undefined){gap=500;vAt=fAt=performance.now();if(v)vroll((seek+clip.off)/SR);else vseek((seek+clip.off)/SR);}
+  if(v&&seek===undefined&&vid.paused)vroll((now()+clip.off)/SR);playUI();}
 function seek(s){pos=Math.max(0,Math.min(clip.n-1,s));posAt=performance.now();send({seek:pos});}
 
 /* storage */
@@ -259,26 +272,26 @@ async function open(file,rec){
   $('hear').classList.add('hidden');if(hearNo){hearNo(Error('replaced'));hearNo=null;}
   const bad=m=>{if(me!==job)return;prog('');toast(m,9000);$('empty').classList.remove('hidden');};
   try{await nodeP;}catch(e){node=ctx=nodeP=null;bad('The sound engine did not start: '+(e&&e.message||e));return;}
-  let pcm;try{pcm=await decode(file,url);}catch(e){bad('Could not read the sound. '+(e&&e.message||e));return;}
-  if(me!==job)return;
-  let[L,R]=pcm;
   const c={id:rec?rec.id:Date.now(),name:rec?rec.name:(file.name||'Video').replace(/\.\w+$/,''),file,cues:Array(4).fill(null),bpm:0,done:false,stored:false};
   try{localStorage.mumLast=c.id;}catch(e){}
-  pcm=null;
-  if(rec&&rec.cut){const got=[];let at=0;const v=await db('data','readonly',s=>s.get(c.id+':vox')).catch(()=>null);if(v)got.push([v[0],v[1],0]),at=v[0].length;
+  const got=[];let at=0;
+  if(rec&&rec.cut){const v=await db('data','readonly',s=>s.get(c.id+':vox')).catch(()=>null);if(v)got.push([v[0],v[1],0]),at=v[0].length;
     while(at<rec.n){const q=await db('data','readonly',s=>s.get(c.id+':'+at)).catch(()=>null);if(!q)break;got.push([q[0],q[1],at]);at+=q[0].length;}
-    if(me!==job)return;
-    const cut=a=>{const o=new Int16Array(rec.n);o.set(a.subarray(rec.off,rec.off+rec.n));return o;};L=cut(L);R=cut(R);
-    Object.assign(c,{cues:rec.cues,bpm:rec.bpm,done:at>=rec.n,stored:true});st.range=rec.range;st.lock=rec.lock;deck(c,L,R,rec.off,rec.rate);for(const g of got)part(c,...g);prog('');
+    if(me!==job)return;}
+  const whole=rec&&rec.cut&&at>=rec.n;let L=null,R=null; // saved vocals open on their own, without reading the full track
+  if(!whole){try{[L,R]=await decode(file,url);}catch(e){bad('Could not read the sound. '+(e&&e.message||e));return;}if(me!==job)return;}
+  if(rec&&rec.cut){if(L){L=cutTo(L,rec);R=cutTo(R,rec);}
+    Object.assign(c,{cues:rec.cues,bpm:rec.bpm,done:whole,stored:true,off:rec.off,n:rec.n});st.range=rec.range;st.lock=rec.lock;deck(c,L,R,rec.off,rec.rate);while(got.length)part(c,...got.shift());prog('');
     if(!c.done)strip(c,L,R,me,at);return;}
   c.bpm=findBpm(L,R);c.trim=true;c.a=0;c.b=L.length;deck(c,L,R,0,1);prog('');trimUI();
   $('bStrip').onclick=()=>{const a=Math.min(c.a,c.b),b=Math.max(c.a,c.b);if(b-a<SR){toast('Pick at least one second.');return;}
     const p=Math.max(0,now()-a);c.trim=false;L=L.slice(a,b);R=R.slice(a,b);if(L.length>SR*8)c.bpm=findBpm(L,R)||c.bpm;
     c.cues=c.cues.map(q=>q&&q.t*SR>=a&&q.t*SR<b?{...q,t:q.t-a/SR}:null);
-    deck(c,L,R,a,st.rate);seek(p<c.n?p:0);trimUI();strip(c,L,R,me);};}
+    deck(c,L,R,a,st.rate);seek(p<c.n?p:0);trimUI();$('bStrip').onclick=null;strip(c,L,R,me);L=R=null;};}
+const cutTo=(a,q)=>{const o=new Int16Array(q.n);o.set(a.subarray(q.off,q.off+q.n));return o;};
 // put a sound on the deck
-function deck(c,L,R,off,rate){const N=Math.ceil(L.length/BIN);Object.assign(c,{off,n:L.length,pf:new Uint16Array(N),pv:new Uint16Array(N),upTo:0});peaks(L,R,0,c.pf);
-  clip=c;pos=0;posAt=performance.now();on=false;playUI();send({load:[L,R],on:false});setRate(rate);send({lock:st.lock});keyUI();setSrc(false);drawCues();trimUI();}
+function deck(c,L,R,off,rate){const n=L?L.length:c.n,N=Math.ceil(n/BIN);Object.assign(c,{off,n,hasF:!!L,pf:new Uint16Array(N),pv:new Uint16Array(N),upTo:0});if(L)peaks(L,R,0,c.pf);
+  clip=c;pos=0;posAt=performance.now();on=false;playUI();send({load:{F:L?[L,R]:null,n},on:false});setRate(rate);send({lock:st.lock});keyUI();setSrc(false);drawCues();trimUI();}
 function part(c,l,r,at){peaks(l,r,at,c.pv);c.upTo=at+l.length;send({part:{L:l,R:r,at}});}
 function trimUI(){const t=!!(clip&&clip.trim);$('trim').classList.toggle('hidden',!t);$('stage').classList.toggle('trim',t);if(t)$('bStrip').textContent='STRIP THE BEAT '+fmt(Math.abs(clip.b-clip.a)/SR);}
 const edge=(x)=>{if(!clip||!clip.trim)return;const p=Math.round(now()),lo=Math.min(clip.a,clip.b),hi=Math.max(clip.a,clip.b);
@@ -299,7 +312,7 @@ function strip(c,L,R,me,from=0){phase('stripping');
       if(m.gpu){gpuFlag('try');dog=setTimeout(()=>{if(!mine())return;gpuFlag('no');end();strip(c,L,R,me,c.upTo);},60000);}}
     if(m.t==='part'){clearTimeout(dog);gpuFlag('ok');part(c,m.L,m.R,m.at);db('data','readwrite',s=>s.put([m.L,m.R],c.id+':'+m.at)).catch(()=>{if(!full)toast('No room to save the vocals. They still play.');full=true;});const left=(performance.now()-t0)/(m.p-p0)*(1-m.p)/1000;prog('Stripping the beat, '+fmt(left).split('.')[0]+' left',m.p);}
     if(m.t==='err')fail(m.m);
-    if(m.t==='done'){end();prog('');phase(on?'playing':'idle');c.done=!full;saveNow();}};
+    if(m.t==='done'){end();prog('');phase(on?'playing':'idle');c.done=!full;saveNow();w.onmessage=null;if(!st.full)dropFull(c);}};
   w.postMessage({L,R,gpu:useGpu,from});}
 $('file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)open(f);};
 const pick=()=>{audio();$('file').click();};$('bFirst').onclick=pick;$('bAdd').onclick=pick;
@@ -326,8 +339,16 @@ const nudge=(b,dir)=>{let t0=0,rep;const el=$(b);
 nudge('bBack',-1);nudge('bFwd',1);
 const keyUI=()=>$('bKey').classList.toggle('on',st.lock);
 $('bKey').onclick=()=>{st.lock=!st.lock;send({lock:st.lock});keyUI();save();};
-function setSrc(f){st.full=f;send({full:f});$('bSrc').textContent=f?'FULL':'VOX';$('bSrc').classList.toggle('on',f);}
-$('bSrc').onclick=()=>setSrc(!st.full);
+function setSrc(f){st.full=f;send({full:f});$('bSrc').textContent=f?'FULL':'VOX';$('bSrc').classList.toggle('on',f);if(!f&&clip&&clip.done)dropFull(clip);}
+// once the vocals are done, the full track is only read from the video when it is asked for
+function dropFull(c){if(clip===c&&c.hasF){c.hasF=false;send({F:null});}}
+let fetching=false;
+async function askFull(){const c=clip;if(!c||fetching)return;if(c.hasF){setSrc(true);return;}
+  fetching=true;$('bSrc').textContent='WAIT';
+  try{const[l,r]=await decode(c.file,vid.src);if(clip===c){const F=[cutTo(l,c),cutTo(r,c)];peaks(F[0],F[1],0,c.pf);c.hasF=true;send({F});setSrc(true);}}
+  catch(e){if(clip===c)toast('Could not read the full track. '+(e&&e.message||e));}
+  fetching=false;if(clip===c)prog('');$('bSrc').textContent=st.full?'FULL':'VOX';}
+$('bSrc').onclick=()=>st.full?setSrc(false):askFull();
 
 /* tempo slider: drags from wherever it is, so grabbing it never jumps the tempo */
 function setRate(r){const lim=st.range/100;pos=now();posAt=performance.now();r=Math.max(1-lim,Math.min(1+lim,r));st.rate=Math.round(r*1e4)/1e4;send({rate:st.rate});
@@ -399,7 +420,7 @@ playUI();keyUI();setRate(1);draw();
 // come back to the last clip
 (async()=>{let id;try{id=+localStorage.mumLast;}catch(e){}if(!id)return;if(lastStop==='opening'){toast('MUM closed while opening your last clip. It is in the folder.',6000);return;}const m=await db('meta','readonly',s=>s.get(id)).catch(()=>null);if(m&&!job)openRec(m);})();
 if(location.hostname.endsWith('github.io')&&navigator.serviceWorker)navigator.serviceWorker.register('sw.js').catch(()=>{});
-window.__t={track,vid,now,st,get clip(){return clip},get on(){return on},get err(){return now()/SR-vid.currentTime}};
+window.__t={track,vid,get frames(){return frames},now,st,get clip(){return clip},get on(){return on},get err(){return now()/SR-vid.currentTime}};
 }
 </script>
 </body>
