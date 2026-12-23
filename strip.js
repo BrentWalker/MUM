@@ -1,6 +1,6 @@
 // Tries the graphics chip first, then the processor.
-// Strips the beat: runs the UVR MDX-Net vocal model over the clip in ~5.8 s sections, in a module worker.
-const NF=6144,H=1024,FR=256,BINS=2048,C=H*(FR-1),T=NF/2,G=C-2*T,COMP=1.03;
+// Strips the beat: runs the UVR MDX-Net vocal model over the clip in ~2.8 s sections (short ones keep memory low on phones), in a module worker.
+const NF=6144,H=1024,FR=128,BINS=2048,C=H*(FR-1),T=NF/2,G=C-2*T,COMP=1.03;
 
 /* complex FFT of 6144 = 3 x 2048 */
 const M=NF/3,rev=new Uint16Array(M),c2=new Float64Array(M/2),s2=new Float64Array(M/2),c3=new Float64Array(NF),s3=new Float64Array(NF);
@@ -30,8 +30,8 @@ onmessage=async e=>{try{
   const{L,R}=e.data,N=L.length;let gpu=!!e.data.gpu,ort,s,model;
   if(gpu)try{gpu=!!(self.navigator.gpu&&await navigator.gpu.requestAdapter());}catch(x){gpu=false;}
   const boot=async()=>{
-    const all=(gpu?24254953:13479978)+(model?0:29704436);let got=0;const tick=n=>{got+=n;postMessage({t:'dl',p:Math.min(1,got/all)});},f=gpu?'./ort-gpu':'./ort';
-    const[lib,wasm,m]=await Promise.all([import(f+'.js'),grab(f+'.wasm',tick),model||grab('./vocals.onnx',tick)]);
+    const all=(gpu?24254953:13479978)+(model?0:29704416);let got=0;const tick=n=>{got+=n;postMessage({t:'dl',p:Math.min(1,got/all)});},f=gpu?'./ort-gpu':'./ort';
+    const[lib,wasm,m]=await Promise.all([import(f+'.js'),grab(f+'.wasm',tick),model||grab('./vocals128.onnx',tick)]);
     ort=lib;model=m;ort.env.wasm.numThreads=1;ort.env.wasm.wasmBinary=wasm.buffer;
     s=await ort.InferenceSession.create(model,{executionProviders:[gpu?'webgpu':'wasm']});
   };
@@ -39,7 +39,7 @@ onmessage=async e=>{try{
   try{await boot();}catch(x){if(!gpu)throw x;await cpu();}
   const re=new Float64Array(NF),im=new Float64Array(NF),x=new Float32Array(4*BINS*FR),bl=new Float64Array(C+NF),br=new Float64Array(C+NF),ol=new Float64Array(C+NF),or=new Float64Array(C+NF);
   postMessage({t:'ready',gpu});
-  for(let at=0;at<N;at+=G){
+  for(let at=e.data.from||0;at<N;at+=G){
     // section with context either side, mirrored at its edges
     for(let i=0;i<C;i++){const p=at-T+i,ok=p>=0&&p<N;bl[T+i]=ok?L[p]/32768:0;br[T+i]=ok?R[p]/32768:0;}
     for(let i=1;i<=T;i++){bl[T-i]=bl[T+i];br[T-i]=br[T+i];bl[T+C-1+i]=bl[T+C-1-i];br[T+C-1+i]=br[T+C-1-i];}
@@ -65,5 +65,6 @@ onmessage=async e=>{try{
     for(let i=0;i<n;i++){const p=2*T+i;vl[i]=cl(ol[p]/norm[p]);vr[i]=cl(or[p]/norm[p]);}
     postMessage({t:'part',at,L:vl,R:vr,p:Math.min(1,(at+G)/N)},[vl.buffer,vr.buffer]);
   }
+  try{await s.release();}catch(x){}
   postMessage({t:'done',gpu});
 }catch(err){postMessage({t:'err',m:String(err&&err.message||err)});}};

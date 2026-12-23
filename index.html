@@ -73,6 +73,7 @@ h1{margin:0 auto 0 0;align-self:center;font-size:clamp(20px,6.4vw,28px);font-wei
 #list .nm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 #list .nm small{color:var(--air);font-size:12px}
 #list .x{width:52px;color:var(--fire)}#list .x.sure{background:var(--fire);color:var(--ink);width:78px}
+#ver{flex:none;font-size:11px;color:var(--air);text-align:center}
 #toast{position:fixed;left:50%;top:calc(60px + env(safe-area-inset-top));transform:translateX(-50%);max-width:88vw;background:var(--air);color:var(--ink);font-size:13px;padding:10px 14px;border-radius:10px;z-index:9;text-align:center}
 @media(max-height:620px){#cues{height:48px}.row{height:42px}#zoom{height:40px}#app{gap:6px}}
 </style>
@@ -109,6 +110,7 @@ h1{margin:0 auto 0 0;align-self:center;font-size:clamp(20px,6.4vw,28px);font-wei
 <div id="lib" class="hidden"><div>
   <div style="flex:none;display:flex;gap:6px"><button class="go" id="bAdd" style="flex:1">Import video</button><button id="bClose" style="width:52px" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div id="list"></div>
+  <div id="ver"></div>
 </div></div>
 <div id="toast" class="hidden" role="status"></div>
 <input type="file" id="file" accept="video/*" class="hidden">
@@ -120,6 +122,12 @@ let ctx,node,nodeP,clip=null,job=0,worker=null,wake=null;
 let pos=0,posAt=0,on=false,bend=0,erase=false;
 const st={rate:1,range:8,lock:true,full:false};
 const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
+// what MUM was doing, kept so a sudden stop can be traced
+const V='0.1.2';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
+function phase(p){try{if(p)localStorage.mumPhase=p;else delete localStorage.mumPhase;}catch(e){}}
+phase('');
+const phaseNow=()=>worker?'stripping':on?'playing':clip?'idle':'';
+addEventListener('pagehide',()=>phase(''));document.addEventListener('visibilitychange',()=>phase(document.hidden?'':phaseNow()));
 let tT;function toast(m,ms=3200){$('toast').textContent=m;$('toast').classList.remove('hidden');clearTimeout(tT);tT=setTimeout(()=>$('toast').classList.add('hidden'),ms);}
 function prog(m,p){$('prog').classList.toggle('hidden',!m);if(m){$('prog').lastChild.textContent=m;$('prog').firstChild.style.width=(p*100)+'%';}}
 
@@ -140,34 +148,40 @@ addEventListener('pointerdown',()=>{if(ctx&&ctx.state!=='running')ctx.resume().c
 const now=()=>clip?Math.min(clip.n-1,pos+(on?(performance.now()-posAt)/1000*SR*st.rate*(1+bend):0)):0;
 
 /* video follows the sound */
-let lastSeek=0;
+// seeks are rare on purpose: a phone that is asked to seek over and over runs out of memory and drops the page
+let lastSeek=0,seekT=-1,gap=500,rateAt=0,rateFor=0;
+function vseek(t){lastSeek=performance.now();seekT=t;vid.currentTime=t;}
 function follow(){
-  if(!clip)return;const t=(now()+clip.off)/SR,e=t-vid.currentTime,p=performance.now();
+  if(!clip||document.hidden)return;const t=(now()+clip.off)/SR,e=t-vid.currentTime,p=performance.now();
   if(on){if(vid.paused&&!vid.ended)vid.play().catch(()=>{});
-    if(Math.abs(e)>.3){if(!vid.seeking&&p-lastSeek>350){lastSeek=p;vid.currentTime=t+.05;}}
-    else{const r=Math.max(.25,Math.min(4,st.rate*(1+bend)*(1+(Math.abs(e)<.03?0:Math.max(-.15,Math.min(.15,e*1.5))))));if(Math.abs(vid.playbackRate-r)>.012)vid.playbackRate=r;}}
-  else{if(!vid.paused)vid.pause();if(Math.abs(e)>.02&&!vid.seeking&&p-lastSeek>60){lastSeek=p;vid.currentTime=t;}}}
+    if(Math.abs(e)>.35){if(!vid.seeking&&!vid.ended&&p-lastSeek>gap){gap=Math.min(6000,gap*2);vseek(t+.08);}}
+    else{if(Math.abs(e)<.1&&p-lastSeek>1500)gap=500;
+      const b=st.rate*(1+bend),r=Math.max(.25,Math.min(4,b*(1+(Math.abs(e)<.04?0:Math.max(-.12,Math.min(.12,e))))));
+      if((Math.abs(b-rateFor)>.004&&p-rateAt>100)||(Math.abs(vid.playbackRate-r)>.015&&p-rateAt>600)){vid.playbackRate=r;rateAt=p;rateFor=b;}}}
+  else{if(!vid.paused)vid.pause();if(Math.abs(t-seekT)>.015&&!vid.seeking&&p-lastSeek>90)vseek(t);}}
 setInterval(follow,60);
 
-function playUI(){$('bPlay').classList.toggle('on',on);
+function playUI(){phase(phaseNow());$('bPlay').classList.toggle('on',on);
   if(on&&navigator.wakeLock&&!wake)navigator.wakeLock.request('screen').then(w=>{wake=w;w.onrelease=()=>wake=null;}).catch(()=>{});}
 async function setPlay(v,seek){if(!clip)return;const c=clip;await audio();if(c!==clip)return;
   if(seek===undefined&&v&&now()>=clip.n-2)seek=0;
   const m={on:v};if(seek!==undefined){m.seek=seek;pos=seek;}else pos=now();
-  posAt=performance.now();on=v;send(m);if(seek!==undefined){lastSeek=performance.now();vid.currentTime=(seek+clip.off)/SR;}
+  posAt=performance.now();on=v;send(m);if(seek!==undefined){gap=500;vseek((seek+clip.off)/SR);}
   if(v)vid.play().catch(()=>{});playUI();}
 function seek(s){pos=Math.max(0,Math.min(clip.n-1,s));posAt=performance.now();send({seek:pos});}
 
 /* storage */
 const dbP=new Promise(r=>{try{const q=indexedDB.open('mum',1);q.onupgradeneeded=()=>{q.result.createObjectStore('meta',{keyPath:'id'});q.result.createObjectStore('data');};q.onsuccess=()=>r(q.result);q.onerror=()=>r(null);}catch(e){r(null);}});
 async function db(store,mode,f){const d=await dbP;if(!d)return null;return new Promise((r,j)=>{let q;const t=d.transaction(store,mode);try{q=f(t.objectStore(store));}catch(e){j(e);return;}t.oncomplete=()=>r(q&&q.result);t.onabort=t.onerror=()=>j(t.error);});}
-const meta=()=>({id:clip.id,name:clip.name,dur:clip.n/SR,bpm:clip.bpm,cues:clip.cues,done:clip.done,off:clip.off,n:clip.n,rate:st.rate,range:st.range,lock:st.lock});
+const meta=()=>({id:clip.id,name:clip.name,dur:clip.n/SR,bpm:clip.bpm,cues:clip.cues,done:clip.done,off:clip.off,n:clip.n,cut:!clip.trim,rate:st.rate,range:st.range,lock:st.lock});
+const saveNow=()=>{if(clip&&clip.stored){clearTimeout(sT);return db('meta','readwrite',s=>s.put(meta())).catch(()=>{});}};
 let sT;function save(){if(!clip||!clip.stored)return;clearTimeout(sT);const m=meta();sT=setTimeout(()=>db('meta','readwrite',s=>s.put(m)).catch(()=>{}),250);}
 
 /* load */
 // if the graphics chip ever takes the page down, the next load skips it
 const gpuFlag=v=>{try{if(v){if(gpuFlag()!=='no')localStorage.mumGpu=v;}else return localStorage.mumGpu;}catch(e){}};
 if(gpuFlag()==='try')gpuFlag('no');
+const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const i16=f=>{const o=new Int16Array(f.length);for(let i=0;i<f.length;i++)o[i]=Math.max(-1,Math.min(1,f[i]))*32767;return o;};
 function listen(url){ // last resort: play the clip through once and record it. Needs a tap, or the phone refuses to play it out loud
   return new Promise((ok,no)=>{const v=document.createElement('video');v.playsInline=true;v.src=url;const L=[],R=[];let go=false,fin=false;
@@ -228,7 +242,7 @@ function findBpm(L,R){ // comb over the beat's onsets, before it is stripped
 async function open(file,rec){
   const me=++job;if(worker){worker.terminate();worker=null;}
   on=false;send({on:false});playUI();audio();
-  $('lib').classList.add('hidden');$('empty').classList.add('hidden');prog('Reading the video',.02);
+  $('lib').classList.add('hidden');$('empty').classList.add('hidden');prog('Reading the video',.02);phase('opening');
   const url=URL.createObjectURL(file),old=vid.src;clip=null;vid.src=url;vid.load();if(old.startsWith('blob:'))URL.revokeObjectURL(old);
   $('hear').classList.add('hidden');if(hearNo){hearNo(Error('replaced'));hearNo=null;}
   const bad=m=>{if(me!==job)return;prog('');toast(m,9000);$('empty').classList.remove('hidden');};
@@ -238,9 +252,13 @@ async function open(file,rec){
   let[L,R]=pcm;
   const c={id:rec?rec.id:Date.now(),name:rec?rec.name:(file.name||'Video').replace(/\.\w+$/,''),file,cues:Array(4).fill(null),bpm:0,done:false,stored:false};
   try{localStorage.mumLast=c.id;}catch(e){}
-  if(rec&&rec.done){const v=await db('data','readonly',s=>s.get(c.id+':vox')).catch(()=>null);if(me!==job)return;
-    if(v&&v[0].length===rec.n){L=L.slice(rec.off,rec.off+rec.n);R=R.slice(rec.off,rec.off+rec.n);if(L.length<rec.n){const p=a=>{const o=new Int16Array(rec.n);o.set(a);return o;};L=p(L);R=p(R);}
-      Object.assign(c,{cues:rec.cues,bpm:rec.bpm,done:true,stored:true});st.range=rec.range;st.lock=rec.lock;deck(c,L,R,rec.off,rec.rate);part(c,v[0],v[1],0);prog('');return;}}
+  pcm=null;
+  if(rec&&rec.cut){const got=[];let at=0;const v=await db('data','readonly',s=>s.get(c.id+':vox')).catch(()=>null);if(v)got.push([v[0],v[1],0]),at=v[0].length;
+    while(at<rec.n){const q=await db('data','readonly',s=>s.get(c.id+':'+at)).catch(()=>null);if(!q)break;got.push([q[0],q[1],at]);at+=q[0].length;}
+    if(me!==job)return;
+    const cut=a=>{const o=new Int16Array(rec.n);o.set(a.subarray(rec.off,rec.off+rec.n));return o;};L=cut(L);R=cut(R);
+    Object.assign(c,{cues:rec.cues,bpm:rec.bpm,done:at>=rec.n,stored:true});st.range=rec.range;st.lock=rec.lock;deck(c,L,R,rec.off,rec.rate);for(const g of got)part(c,...g);prog('');
+    if(!c.done)strip(c,L,R,me,at);return;}
   c.bpm=findBpm(L,R);c.trim=true;c.a=0;c.b=L.length;deck(c,L,R,0,1);prog('');trimUI();
   $('bStrip').onclick=()=>{const a=Math.min(c.a,c.b),b=Math.max(c.a,c.b);if(b-a<SR){toast('Pick at least one second.');return;}
     const p=Math.max(0,now()-a);c.trim=false;L=L.slice(a,b);R=R.slice(a,b);if(L.length>SR*8)c.bpm=findBpm(L,R)||c.bpm;
@@ -255,9 +273,9 @@ const edge=(x)=>{if(!clip||!clip.trim)return;const p=Math.round(now()),lo=Math.m
   if(x<0){clip.a=p;clip.b=p>=hi?clip.n:hi;}else{clip.b=p;clip.a=p<=lo?0:lo;}trimUI();};
 $('bIn').onclick=()=>edge(-1);$('bOut').onclick=()=>edge(1);
 // split the vocals once, then keep them
-function strip(c,L,R,me){
-  db('data','readwrite',s=>s.put(c.file,c.id+':video')).then(d=>{if(d!==null){c.stored=true;if(clip===c)save();}}).catch(()=>toast('No room to save this one. It still plays.'));
-  const VL=new Int16Array(c.n),VR=new Int16Array(c.n);let t0,dog;const useGpu=gpuFlag()!=='no';
+function strip(c,L,R,me,from=0){phase('stripping');
+  if(!c.stored)db('data','readwrite',s=>s.put(c.file,c.id+':video')).then(d=>{if(d!==null){c.stored=true;if(clip===c)save();}}).catch(()=>toast('No room to save this one. It still plays.'));
+  let t0,dog,p0=from/c.n,full=false;const useGpu=!IOS&&gpuFlag()!=='no'; // on iPhone the processor is the steady choice
   prog('Getting the vocal model',0);
   const w=worker=new Worker('./strip.js',{type:'module'}),mine=()=>me===job&&worker===w,end=()=>{clearTimeout(dog);w.terminate();if(worker===w)worker=null;};
   const fail=m=>{if(!mine())return;end();prog('');setSrc(true);toast('Could not strip the beat: '+m,6000);};
@@ -266,21 +284,20 @@ function strip(c,L,R,me){
     if(m.t==='dl')prog(m.p<1?'Getting the vocal model':'Warming up',m.p);
     if(m.t==='nogpu'){clearTimeout(dog);gpuFlag('no');}
     if(m.t==='ready'){t0=performance.now();prog('Stripping the beat',0);
-      if(m.gpu){gpuFlag('try');dog=setTimeout(()=>{if(!mine())return;gpuFlag('no');end();strip(c,L,R,me);},60000);}}
-    if(m.t==='part'){clearTimeout(dog);gpuFlag('ok');VL.set(m.L,m.at);VR.set(m.R,m.at);part(c,m.L,m.R,m.at);const left=(performance.now()-t0)/m.p*(1-m.p)/1000;prog('Stripping the beat, '+fmt(left).split('.')[0]+' left',m.p);}
+      if(m.gpu){gpuFlag('try');dog=setTimeout(()=>{if(!mine())return;gpuFlag('no');end();strip(c,L,R,me,c.upTo);},60000);}}
+    if(m.t==='part'){clearTimeout(dog);gpuFlag('ok');part(c,m.L,m.R,m.at);db('data','readwrite',s=>s.put([m.L,m.R],c.id+':'+m.at)).catch(()=>{if(!full)toast('No room to save the vocals. They still play.');full=true;});const left=(performance.now()-t0)/(m.p-p0)*(1-m.p)/1000;prog('Stripping the beat, '+fmt(left).split('.')[0]+' left',m.p);}
     if(m.t==='err')fail(m.m);
-    if(m.t==='done'){end();prog('');c.done=true;
-      db('data','readwrite',s=>s.put([VL,VR],c.id+':vox')).then(()=>{if(clip===c)save();}).catch(()=>{c.done=false;toast('No room to save the vocals. They still play.');});}};
-  w.postMessage({L,R,gpu:useGpu});}
+    if(m.t==='done'){end();prog('');phase(on?'playing':'idle');c.done=!full;saveNow();}};
+  w.postMessage({L,R,gpu:useGpu,from});}
 $('file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)open(f);};
 const pick=()=>{audio();$('file').click();};$('bFirst').onclick=pick;$('bAdd').onclick=pick;
 async function openRec(m){const f=await db('data','readonly',s=>s.get(m.id+':video')).catch(()=>null);if(f)open(f,m);else toast('That video is gone from this phone.');}
-async function lib(){$('lib').classList.remove('hidden');const L=$('list');L.textContent='';const all=(await db('meta','readonly',s=>s.getAll()).catch(()=>null))||[];
+async function lib(){$('ver').textContent='MUM '+V+(lastStop?'. Last sudden stop: '+lastStop:'');$('lib').classList.remove('hidden');const L=$('list');L.textContent='';const all=(await db('meta','readonly',s=>s.getAll()).catch(()=>null))||[];
   for(const m of all.sort((a,b)=>b.id-a.id)){const d=document.createElement('div'),b=document.createElement('button'),s=document.createElement('span'),i=document.createElement('small'),x=document.createElement('button');
     b.className='nm';s.textContent=m.name;i.textContent=(m.bpm?m.bpm.toFixed(1)+' BPM  ':'')+fmt(m.dur).split('.')[0];b.append(s,i);b.onclick=()=>openRec(m);
     x.className='x';x.innerHTML='<svg viewBox="0 0 24 24"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/></svg>';x.setAttribute('aria-label','Delete '+m.name);
     x.onclick=async()=>{if(!x.classList.contains('sure')){x.classList.add('sure');x.textContent='DELETE';return;}
-      if(clip&&clip.id===m.id)clip.stored=false;clearTimeout(sT);await db('meta','readwrite',s=>s.delete(m.id));await db('data','readwrite',s=>{s.delete(m.id+':video');return s.delete(m.id+':vox');});d.remove();};
+      if(clip&&clip.id===m.id)clip.stored=false;clearTimeout(sT);await db('meta','readwrite',s=>s.delete(m.id));await db('data','readwrite',s=>s.delete(IDBKeyRange.bound(m.id+':',m.id+';')));d.remove();};
     d.append(b,x);L.append(d);}}
 $('bLib').onclick=lib;$('bClose').onclick=()=>$('lib').classList.add('hidden');
 
@@ -332,9 +349,11 @@ cueB.forEach((b,i)=>b.onpointerdown=()=>{if(!clip)return;b.classList.add('hit');
 
 /* waveforms: drag the big one like a record, tap the small one to go anywhere */
 const Z=$('zoom'),O=$('over'),SPAN=6;
-function fit(c){const r=devicePixelRatio||1,w=Math.round(c.clientWidth*r),h=Math.round(c.clientHeight*r);if(c.width!==w||c.height!==h){c.width=w;c.height=h;}const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,c.clientWidth,c.clientHeight);return[g,c.clientWidth,c.clientHeight];}
+function fit(c){const r=Math.min(2,devicePixelRatio||1),w=Math.round(c.clientWidth*r),h=Math.round(c.clientHeight*r);if(c.width!==w||c.height!==h){c.width=w;c.height=h;}const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,c.clientWidth,c.clientHeight);return[g,c.clientWidth,c.clientHeight];}
 const pk=(a,b)=>{const c=clip,dn=!st.full&&(a+.5)*BIN<c.upTo,s=dn?c.pv:c.pf;let m=0;for(let i=Math.max(0,a|0),e=Math.min(s.length,Math.max(b,(a|0)+1));i<e;i++)if(s[i]>m)m=s[i];return[Math.pow(m/32768,.7),dn];};
-function draw(){requestAnimationFrame(draw);if(!Z.clientWidth)return;const p=now();
+let drawn='';
+function draw(){requestAnimationFrame(draw);if(!Z.clientWidth||document.hidden)return;const p=now();
+  const k=[p|0,Z.clientWidth,O.clientHeight,st.full,clip&&[clip.id,clip.n,clip.upTo,clip.a,clip.b,clip.trim,clip.cues.map(c=>c&&c.t)]].join();if(k===drawn)return;drawn=k;
   const lo=clip&&clip.trim?Math.min(clip.a,clip.b):0,hi=clip&&clip.trim?Math.max(clip.a,clip.b):1e12;
   {const[g,w,h]=fit(Z);if(clip){const bp=SPAN*SR/BIN/w;for(let x=0;x<w;x+=3){const a=Math.floor(p/BIN/bp/3)*3*bp+(x-w/2)*bp;if(a<0||a>=clip.pf.length)continue;const[v,d]=pk(a,a+3*bp),H=Math.max(1,v*(h-8)),off=(p/BIN/bp)%3;g.globalAlpha=a*BIN<lo||a*BIN>hi?.25:1;g.fillStyle=d?COL.air:COL.fire;g.fillRect(x-off,(h-H)/2,2,H);}
     g.globalAlpha=1;clip.cues.forEach((c,i)=>{if(!c)return;const x=w/2+(c.t*SR-p)/SR/SPAN*w;if(x<-14||x>w)return;g.fillStyle=COL.w;g.fillRect(x,0,1.5,h);g.fillStyle=COL.water;g.fillRect(x,0,14,14);g.fillStyle=COL.ink;g.font='700 11px monospace';g.fillText(i+1,x+4,11);});}
@@ -352,9 +371,9 @@ addEventListener('contextmenu',e=>e.preventDefault());
 
 playUI();keyUI();setRate(1);draw();
 // come back to the last clip
-(async()=>{let id;try{id=+localStorage.mumLast;}catch(e){}if(!id)return;const m=await db('meta','readonly',s=>s.get(id)).catch(()=>null);if(m&&!job)openRec(m);})();
+(async()=>{let id;try{id=+localStorage.mumLast;}catch(e){}if(!id)return;if(lastStop==='opening'){toast('MUM closed while opening your last clip. It is in the folder.',6000);return;}const m=await db('meta','readonly',s=>s.get(id)).catch(()=>null);if(m&&!job)openRec(m);})();
 if(location.hostname.endsWith('github.io')&&navigator.serviceWorker)navigator.serviceWorker.register('sw.js').catch(()=>{});
-window.__t={track,now,st,get clip(){return clip},get on(){return on},get err(){return now()/SR-vid.currentTime}};
+window.__t={track,vid,now,st,get clip(){return clip},get on(){return on},get err(){return now()/SR-vid.currentTime}};
 }
 </script>
 </body>
