@@ -38,6 +38,7 @@ h1{margin:0 auto 0 0;align-self:center;font-size:clamp(20px,6.4vw,28px);font-wei
 #prog i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--water);opacity:.45}
 #prog span{position:relative}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;text-align:center;background:linear-gradient(160deg,var(--ink),var(--purple))}
+#hear{position:absolute;left:50%;top:40%;transform:translateX(-50%);white-space:nowrap;z-index:2}
 #empty b{font-size:16px}
 .go{height:48px;padding:0 20px;font-size:14px;font-weight:700;background:var(--water);color:var(--ink);border-radius:12px}
 .row{display:flex;gap:6px;height:46px;flex:none}.row>*{flex:1}
@@ -88,6 +89,7 @@ h1{margin:0 auto 0 0;align-self:center;font-size:clamp(20px,6.4vw,28px);font-wei
       <div id="trim" class="hidden"><button id="bIn" aria-label="Start the clip here"><svg viewBox="0 0 24 24"><path d="M10 4H6v16h4M19 12h-8M14 9l-3 3 3 3"/></svg></button><button id="bStrip">STRIP THE BEAT</button><button id="bOut" aria-label="End the clip here"><svg viewBox="0 0 24 24"><path d="M14 4h4v16h-4M5 12h8M10 9l3 3-3 3"/></svg></button></div></div>
     <div id="waves"><canvas id="zoom"></canvas><canvas id="over"></canvas></div>
     <div id="prog" class="hidden"><i></i><span></span></div>
+    <button class="go hidden" id="hear">Play it once to read the sound</button>
     <div id="empty"><b>Load a video of someone rapping</b><button class="go" id="bFirst">Import</button></div>
   </div>
   <div class="row">
@@ -125,8 +127,8 @@ function prog(m,p){$('prog').classList.toggle('hidden',!m);if(m){$('prog').lastC
 function audio(){
   if(!ctx){try{if(navigator.audioSession)navigator.audioSession.type='playback';}catch(e){}
     ctx=new(window.AudioContext||window.webkitAudioContext)({sampleRate:SR,latencyHint:'interactive'});
-    nodeP=(async()=>{const code=await(await fetch('./deck.js')).text(),u=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
-      try{await ctx.audioWorklet.addModule(u);}catch(e){await ctx.audioWorklet.addModule('./deck.js');}
+    nodeP=(async()=>{const code=await(await fetch('./deck.js')).text(),u=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));let er;
+      for(const m of[u,'./deck.js','data:text/javascript,'+encodeURIComponent(code)]){er=null;try{await ctx.audioWorklet.addModule(m);break;}catch(e){er=e;}}if(er)throw er;
       node=new AudioWorkletNode(ctx,'deck',{numberOfInputs:0,outputChannelCount:[2]});node.connect(ctx.destination);
       node.port.onmessage=e=>{pos=e.data.pos;posAt=performance.now();if(on!==e.data.on&&performance.now()-sentAt>120){on=e.data.on;playUI();}};
       send({rate:st.rate,lock:st.lock,full:st.full});})();}
@@ -167,18 +169,52 @@ let sT;function save(){if(!clip||!clip.stored)return;clearTimeout(sT);const m=me
 const gpuFlag=v=>{try{if(v){if(gpuFlag()!=='no')localStorage.mumGpu=v;}else return localStorage.mumGpu;}catch(e){}};
 if(gpuFlag()==='try')gpuFlag('no');
 const i16=f=>{const o=new Int16Array(f.length);for(let i=0;i<f.length;i++)o[i]=Math.max(-1,Math.min(1,f[i]))*32767;return o;};
-function listen(url){ // for clips whose sound will not decode: play them through once and record it
-  return new Promise((ok,no)=>{const v=document.createElement('video');v.playsInline=true;v.src=url;const L=[],R=[];let go=false;
+function listen(url){ // last resort: play the clip through once and record it. Needs a tap, or the phone refuses to play it out loud
+  return new Promise((ok,no)=>{const v=document.createElement('video');v.playsInline=true;v.src=url;const L=[],R=[];let go=false,fin=false;
     const s=ctx.createMediaElementSource(v),p=ctx.createScriptProcessor(4096,2,2),z=ctx.createGain();z.gain.value=0;s.connect(p);p.connect(z);z.connect(ctx.destination);
-    p.onaudioprocess=e=>{if(!go)return;L.push(i16(e.inputBuffer.getChannelData(0)));R.push(i16(e.inputBuffer.getChannelData(1)));prog('Listening to the video',v.currentTime/(v.duration||1));};
-    const end=()=>{v.pause();s.disconnect();p.disconnect();z.disconnect();const j=a=>{const o=new Int16Array(a.length*4096);a.forEach((x,i)=>o.set(x,i*4096));return o;};ok([j(L),j(R)]);};
-    v.onplaying=()=>go=true;v.onended=end;v.ontimeupdate=()=>{if(v.currentTime>=MAXS)end();};v.onerror=()=>no(Error('video'));v.play().catch(no);});}
+    p.onaudioprocess=e=>{if(!go||v.paused)return;L.push(i16(e.inputBuffer.getChannelData(0)));R.push(i16(e.inputBuffer.getChannelData(1)));prog('Listening to the video',v.currentTime/(v.duration||1));};
+    const end=()=>{if(fin)return;fin=true;v.pause();s.disconnect();p.disconnect();z.disconnect();if(!L.length){no(Error('no sound came through'));return;}const j=a=>{const o=new Int16Array(a.length*4096);a.forEach((x,i)=>o.set(x,i*4096));return o;};ok([j(L),j(R)]);};
+    v.onplaying=()=>go=true;v.onended=end;v.ontimeupdate=()=>{if(v.currentTime>=MAXS)end();};v.onerror=()=>no(Error('the video would not play'));v.play().catch(no);});}
+function decodeAB(ab){return new Promise((r,j)=>{const o=new(window.OfflineAudioContext||window.webkitOfflineAudioContext)(2,1,SR),p=o.decodeAudioData(ab,r,e=>j(e||Error('decode')));if(p&&p.then)p.then(r,j);});}
+// iPhone videos (MP4 and MOV): lift the AAC sound track straight out of the file, since Safari often refuses to decode the whole video
+async function boxes(f,at,end){const o=[];while(at+8<=end&&o.length<200){const h=new DataView(await f.slice(at,at+16).arrayBuffer());let n=h.getUint32(0),hd=8;const t=String.fromCharCode(h.getUint8(4),h.getUint8(5),h.getUint8(6),h.getUint8(7));
+  if(n===1){n=h.getUint32(8)*4294967296+h.getUint32(12);hd=16;}else if(n===0)n=end-at;if(n<hd)break;o.push({t,at,hd,n});at+=n;}return o;}
+async function track(f){
+  const top=await boxes(f,0,f.size),mv=top.find(b=>b.t==='moov');if(!mv)throw Error('no video index');
+  const d=new DataView(await f.slice(mv.at,mv.at+mv.n).arrayBuffer()),U=o=>d.getUint32(o),T=o=>String.fromCharCode(d.getUint8(o),d.getUint8(o+1),d.getUint8(o+2),d.getUint8(o+3));
+  const kids=(a,e)=>{const o=[];while(a+8<=e){let n=U(a),h=8;if(n===1){n=U(a+8)*4294967296+U(a+12);h=16;}else if(n===0)n=e-a;if(n<h||a+n>e)break;o.push({t:T(a+4),s:a+h,e:a+n});a+=n;}return o;};
+  const get=(b,...p)=>{for(const t of p){b=b&&kids(b.s,b.e).find(x=>x.t===t);}return b;};
+  const root={s:mv.hd,e:mv.n},mh=get(root,'mvhd'),mts=U(mh.s+(d.getUint8(mh.s)?20:12)),kinds=[];let best;
+  for(const tk of kids(root.s,root.e).filter(b=>b.t==='trak')){const hd=get(tk,'mdia','hdlr');if(!hd||T(hd.s+8)!=='soun')continue;
+    const st=get(tk,'mdia','minf','stbl'),sd=get(st,'stsd');if(!sd)continue;const a=sd.s+8,kind=T(a+4);kinds.push(kind);if(kind!=='mp4a')continue;
+    let es=-1;for(let i=a+36;i<a+U(a)-4;i++)if(T(i)==='esds'){es=i+8;break;}if(es<0)continue;
+    // descriptor 5 holds the AAC setup bytes
+    const len=()=>{let n=0,b;do{b=d.getUint8(es++);n=n<<7|b&127;}while(b&128);return n;};let asc=0;
+    if(d.getUint8(es)===3){es++;len();const fl=d.getUint8(es+2);es+=3;if(fl&128)es+=2;if(fl&64)es+=1+d.getUint8(es);if(fl&32)es+=2;if(d.getUint8(es)===4){es++;len();es+=13;if(d.getUint8(es)===5){es++;len();asc=d.getUint16(es);}}}
+    if(!asc)continue;const x={tk,st,ot:asc>>11,fi:asc>>7&15,ch:asc>>3&15};if(x.fi>12)continue;if(!best||(best.ch>2&&x.ch<=2))best=x;}
+  if(!best)throw Error(kinds.length?'sound is '+kinds.join(', '):'no sound track in this video');
+  const{tk,st}=best,sz=get(st,'stsz'),sc=get(st,'stsc'),co=get(st,'stco'),c6=get(st,'co64'),n=U(sz.s+8),one=U(sz.s+4),cn=U((co||c6).s+4),en=U(sc.s+4);
+  if(!n)throw Error('empty sound track');
+  const md=get(tk,'mdia','mdhd'),ts=U(md.s+(d.getUint8(md.s)?20:12));
+  const pf=best.ot>=1&&best.ot<=3?best.ot:2,out=[];let k=0,e=0,run=null;const runs=[];
+  for(let c=1;c<=cn&&k<n;c++){while(e+1<en&&U(sc.s+8+(e+1)*12)<=c)e++;const per=U(sc.s+12+e*12);let off=co?U(co.s+4+c*4):U(c6.s+c*8)*4294967296+U(c6.s+4+c*8);
+    run={off,sz:[]};runs.push(run);for(let i=0;i<per&&k<n;i++,k++)run.sz.push(one||U(sz.s+12+k*4));}
+  for(let i=0;i<runs.length;i+=48){(await Promise.all(runs.slice(i,i+48).map(q=>f.slice(q.off,q.off+q.sz.reduce((a,b)=>a+b,0)).arrayBuffer()))).forEach((ab,j)=>{let o=0;for(const z of runs[i+j].sz){const l=z+7;
+      out.push(new Uint8Array([255,241,(pf-1)<<6|best.fi<<2|best.ch>>2,(best.ch&3)<<6|l>>11,l>>3&255,(l&7)<<5|31,252]),new Uint8Array(ab,o,Math.min(z,ab.byteLength-o)));o+=z;}});
+    prog('Reading the sound',Math.min(1,i/runs.length));}
+  // Photos trims by hiding the start of the file, so line the sound back up with the picture
+  let skip=0,pad=0;const el=get(tk,'edts','elst');if(el){const v=d.getUint8(el.s),w=v?20:12;for(let i=0,p=el.s+8;i<U(el.s+4);i++,p+=w){const du=v?U(p)*4294967296+U(p+4):U(p),mt=v?d.getInt32(p+8)*4294967296+U(p+12):d.getInt32(p+4);if(mt<0)pad+=du/mts;else{skip=mt/ts;break;}}}
+  return{data:new Blob(out),skip,pad};}
 async function decode(file,url){
-  const buf=await file.arrayBuffer();let b=null;
-  try{const o=new(window.OfflineAudioContext||window.webkitOfflineAudioContext)(2,1,SR);b=await new Promise((r,j)=>{const p=o.decodeAudioData(buf,r,j);if(p&&p.catch)p.catch(j);});}catch(e){}
-  if(!b||b.length<SR/4)return listen(url);
-  const n=Math.min(b.length,MAXS*SR);if(b.length>n)toast('Long video. Using the first '+MAXS/60+' minutes.');
-  const L=i16(b.getChannelData(0).subarray(0,n));return[L,b.numberOfChannels>1?i16(b.getChannelData(1).subarray(0,n)):L.slice()];}
+  const why=[];let b=null,skip=0,pad=0;
+  try{const t=await track(file);b=await decodeAB(await t.data.arrayBuffer());skip=Math.round(t.skip*SR);pad=Math.round(t.pad*SR);}catch(e){why.push(e&&e.message||'track');}
+  if(!b&&file.size<3e8)try{b=await decodeAB(await file.arrayBuffer());}catch(e){why.push(e&&(e.message||e.name)||'whole file');}
+  if(!b||b.length<SR/4){prog('');$('hear').classList.remove('hidden');console.log('sound: '+why.join(' / '));
+    return new Promise((ok,no)=>{hearNo=no;$('hear').onclick=()=>{$('hear').classList.add('hidden');audio();listen(url).then(ok,e=>no(Error(why.concat(e&&e.message||e).join('. '))));};});}
+  const n=Math.max(1,Math.min(b.length-skip+pad,MAXS*SR));if(b.length>MAXS*SR)toast('Long video. Using the first '+MAXS/60+' minutes.');
+  const cut=c=>{const o=new Int16Array(n);o.set(i16(b.getChannelData(c).subarray(skip,skip+n-pad)),pad);return o;};
+  const L=cut(0);return[L,b.numberOfChannels>1?cut(1):L.slice()];}
+let hearNo;
 function peaks(L,R,at,out){for(let b=Math.floor(at/BIN),e=Math.ceil((at+L.length)/BIN);b<e&&b<out.length;b++){let m=out[b]||0;for(let i=Math.max(0,b*BIN-at),z=Math.min(L.length,(b+1)*BIN-at);i<z;i+=3){const v=Math.max(Math.abs(L[i]),Math.abs(R[i]));if(v>m)m=v;}out[b]=m;}}
 function findBpm(L,R){ // comb over the beat's onsets, before it is stripped
   const h=441,n=Math.min(Math.floor(L.length/h),12000),e=new Float32Array(n),f=new Float32Array(n);let lp=0;
@@ -194,7 +230,10 @@ async function open(file,rec){
   on=false;send({on:false});playUI();audio();
   $('lib').classList.add('hidden');$('empty').classList.add('hidden');prog('Reading the video',.02);
   const url=URL.createObjectURL(file),old=vid.src;clip=null;vid.src=url;vid.load();if(old.startsWith('blob:'))URL.revokeObjectURL(old);
-  let pcm;try{await nodeP;pcm=await decode(file,url);}catch(e){if(me===job){prog('');toast('Could not read the sound in that video.');$('empty').classList.remove('hidden');}return;}
+  $('hear').classList.add('hidden');if(hearNo){hearNo(Error('replaced'));hearNo=null;}
+  const bad=m=>{if(me!==job)return;prog('');toast(m,9000);$('empty').classList.remove('hidden');};
+  try{await nodeP;}catch(e){node=ctx=nodeP=null;bad('The sound engine did not start: '+(e&&e.message||e));return;}
+  let pcm;try{pcm=await decode(file,url);}catch(e){bad('Could not read the sound. '+(e&&e.message||e));return;}
   if(me!==job)return;
   let[L,R]=pcm;
   const c={id:rec?rec.id:Date.now(),name:rec?rec.name:(file.name||'Video').replace(/\.\w+$/,''),file,cues:Array(4).fill(null),bpm:0,done:false,stored:false};
@@ -315,7 +354,7 @@ playUI();keyUI();setRate(1);draw();
 // come back to the last clip
 (async()=>{let id;try{id=+localStorage.mumLast;}catch(e){}if(!id)return;const m=await db('meta','readonly',s=>s.get(id)).catch(()=>null);if(m&&!job)openRec(m);})();
 if(location.hostname.endsWith('github.io')&&navigator.serviceWorker)navigator.serviceWorker.register('sw.js').catch(()=>{});
-window.__t={now,st,get clip(){return clip},get on(){return on},get err(){return now()/SR-vid.currentTime}};
+window.__t={track,now,st,get clip(){return clip},get on(){return on},get err(){return now()/SR-vid.currentTime}};
 }
 </script>
 </body>
