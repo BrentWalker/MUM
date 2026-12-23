@@ -75,7 +75,7 @@ h1{margin:0 auto 0 0;align-self:center;font-size:clamp(20px,6.4vw,28px);font-wei
 #list .nm small{color:var(--air);font-size:12px}
 #list .x{width:52px;color:var(--fire)}#list .x.sure{background:var(--fire);color:var(--ink);width:78px}
 #ver{flex:none;font-size:11px;color:var(--air);text-align:center}
-#fx button{background:var(--purple)}
+#fx button:not(.on){background:var(--purple)}
 #toast{position:fixed;left:50%;top:calc(60px + env(safe-area-inset-top));transform:translateX(-50%);max-width:88vw;background:var(--air);color:var(--ink);font-size:13px;padding:10px 14px;border-radius:10px;z-index:9;text-align:center}
 @media(max-height:620px){#cues{height:48px}.row{height:42px}#zoom{height:40px}#app{gap:6px}}
 </style>
@@ -100,7 +100,6 @@ h1{margin:0 auto 0 0;align-self:center;font-size:clamp(20px,6.4vw,28px);font-wei
     <button id="bPlay" aria-label="Start"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></button>
     <button id="bFwd" class="nud" aria-label="Nudge forward"><svg viewBox="0 0 24 24"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg></button>
     <button id="bRange" aria-label="Slider range">8%</button>
-    <button id="bKey" aria-label="Key lock">KEY</button>
     <button id="bSrc" aria-label="Vocals or full sound">VOX</button>
   </div>
   <div class="row">
@@ -109,7 +108,7 @@ h1{margin:0 auto 0 0;align-self:center;font-size:clamp(20px,6.4vw,28px);font-wei
     <button id="bUp" class="nud fine" aria-label="Tempo up a hair"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button>
   </div>
   <div class="row" id="cues"></div>
-  <div class="row" id="fx"><button id="fx1" aria-label="Effect 1, empty"></button><button id="fx2" aria-label="Effect 2, empty"></button><button id="fx3" aria-label="Effect 3, empty"></button><button id="fx4" aria-label="Effect 4, empty"></button></div>
+  <div class="row" id="fx"><button id="fx1" aria-label="Effect 1, empty"></button><button id="fx2" aria-label="Effect 2, empty"></button><button id="fx3" aria-label="Effect 3, empty"></button><button id="bKey" aria-label="Key lock">KEY</button></div>
 </div>
 <div id="lib" class="hidden"><div>
   <div style="flex:none;display:flex;gap:6px"><button class="go" id="bAdd" style="flex:1">Import video</button><button id="bClose" style="width:52px" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
@@ -127,7 +126,7 @@ let pos=0,posAt=0,on=false,bend=0,erase=false;
 const st={rate:1,range:8,lock:true,full:false};
 const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 // what MUM was doing, kept so a sudden stop can be traced
-const V='0.1.8';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
+const V='0.1.9';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
 function phase(p){try{if(p)localStorage.mumPhase=p;else delete localStorage.mumPhase;}catch(e){}}
 phase('');
 const phaseNow=()=>worker?'stripping':on?'playing':clip?'idle':'';
