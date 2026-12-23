@@ -42,7 +42,7 @@ h1{margin:0 auto 0 0;align-self:center;font-size:clamp(20px,6.4vw,28px);font-wei
 #empty b{font-size:16px}
 .go{height:48px;padding:0 20px;font-size:14px;font-weight:700;background:var(--water);color:var(--ink);border-radius:12px}
 .row{display:flex;gap:6px;height:46px;flex:none}.row>*{flex:1}
-#bPlay svg,#bStop svg{fill:currentColor}
+#bPlay{flex:1.6}#bPlay svg{fill:currentColor}
 #trim{position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:6px;height:46px;align-items:stretch;z-index:1}
 #trim button{flex:0 0 52px;background:rgba(66,76,96,.92);color:var(--air)}#trim #bStrip{flex:1;font-size:14px;font-weight:700;background:var(--fire);color:var(--ink)}
 #vw{flex:1;min-height:0;position:relative;display:flex}
@@ -96,7 +96,6 @@ h1{margin:0 auto 0 0;align-self:center;font-size:clamp(20px,6.4vw,28px);font-wei
   </div>
   <div class="row">
     <button id="bPlay" aria-label="Start"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></button>
-    <button id="bStop" aria-label="Stop"><svg viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button>
     <button id="bBack" class="nud" aria-label="Nudge back"><svg viewBox="0 0 24 24"><path d="M18 6l-6 6 6 6M11 6l-6 6 6 6"/></svg></button>
     <button id="bFwd" class="nud" aria-label="Nudge forward"><svg viewBox="0 0 24 24"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg></button>
     <button id="bKey" aria-label="Key lock">KEY</button>
@@ -124,7 +123,7 @@ let pos=0,posAt=0,on=false,bend=0,erase=false;
 const st={rate:1,range:8,lock:true,full:false};
 const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 // what MUM was doing, kept so a sudden stop can be traced
-const V='0.1.4';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
+const V='0.1.5';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
 function phase(p){try{if(p)localStorage.mumPhase=p;else delete localStorage.mumPhase;}catch(e){}}
 phase('');
 const phaseNow=()=>worker?'stripping':on?'playing':clip?'idle':'';
@@ -186,7 +185,7 @@ function follow(){
 setInterval(follow,60);
 vid.preservesPitch=vid.webkitPreservesPitch=false; // it is muted, so skip that work at big tempo changes
 
-function playUI(){phase(phaseNow());$('bPlay').classList.toggle('on',on);
+function playUI(){phase(phaseNow());$('bPlay').classList.toggle('on',on);$('bPlay').setAttribute('aria-label',on?'Pause':'Play');$('bPlay').querySelector('path').setAttribute('d',on?'M7 5h3v14H7zM14 5h3v14h-3z':'M7 4l13 8-13 8z');
   if(on&&navigator.wakeLock&&!wake)navigator.wakeLock.request('screen').then(w=>{wake=w;w.onrelease=()=>wake=null;}).catch(()=>{});}
 async function setPlay(v,seek){if(!clip)return;const c=clip;await audio();if(c!==clip)return;
   if(seek===undefined&&v&&now()>=clip.n-2)seek=0;
@@ -327,9 +326,7 @@ async function lib(){$('ver').textContent='MUM '+V+(lastStop?'. Last sudden stop
 $('bLib').onclick=lib;$('bClose').onclick=()=>$('lib').classList.add('hidden');
 
 /* transport */
-// START plays from here. STOP holds the spot; STOP again goes back to the top.
-$('bPlay').onclick=()=>{if(!on)setPlay(true);};
-$('bStop').onclick=()=>{if(on)setPlay(false);else if(clip)seek(clip.trim?Math.min(clip.a,clip.b):0);};
+$('bPlay').onclick=()=>setPlay(!on);
 const nudge=(b,dir)=>{let t0=0,rep;const el=$(b);
   el.onpointerdown=e=>{if(!clip)return;el.setPointerCapture(e.pointerId);t0=performance.now();
     if(on){pos=now();posAt=t0;bend=dir*.05;send({bend});}
