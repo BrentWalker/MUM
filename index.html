@@ -95,8 +95,8 @@ h1{margin:0 auto 0 0;align-self:center;font-size:clamp(20px,6.4vw,28px);font-wei
     <div id="empty"><b>Load a video of someone rapping</b><button class="go" id="bFirst">Import</button></div>
   </div>
   <div class="row">
-    <button id="bPlay" aria-label="Start"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></button>
     <button id="bBack" class="nud" aria-label="Nudge back"><svg viewBox="0 0 24 24"><path d="M18 6l-6 6 6 6M11 6l-6 6 6 6"/></svg></button>
+    <button id="bPlay" aria-label="Start"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></button>
     <button id="bFwd" class="nud" aria-label="Nudge forward"><svg viewBox="0 0 24 24"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg></button>
     <button id="bRange" aria-label="Slider range">8%</button>
     <button id="bKey" aria-label="Key lock">KEY</button>
@@ -125,7 +125,7 @@ let pos=0,posAt=0,on=false,bend=0,erase=false;
 const st={rate:1,range:8,lock:true,full:false};
 const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 // what MUM was doing, kept so a sudden stop can be traced
-const V='0.1.6';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
+const V='0.1.7';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
 function phase(p){try{if(p)localStorage.mumPhase=p;else delete localStorage.mumPhase;}catch(e){}}
 phase('');
 const phaseNow=()=>worker?'stripping':on?'playing':clip?'idle':'';
