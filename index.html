@@ -42,7 +42,7 @@ h1{margin:0 auto 0 0;align-self:center;font-size:clamp(20px,6.4vw,28px);font-wei
 #empty b{font-size:16px}
 .go{height:48px;padding:0 20px;font-size:14px;font-weight:700;background:var(--water);color:var(--ink);border-radius:12px}
 .row{display:flex;gap:6px;height:46px;flex:none}.row>*{flex:1}
-#bPlay{flex:1.6}#bPlay svg{fill:currentColor}
+#bPlay{flex:1.25}#bPlay svg{fill:currentColor}
 #trim{position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:6px;height:46px;align-items:stretch;z-index:1}
 #trim button{flex:0 0 52px;background:rgba(66,76,96,.92);color:var(--air)}#trim #bStrip{flex:1;font-size:14px;font-weight:700;background:var(--fire);color:var(--ink)}
 #vw{flex:1;min-height:0;position:relative;display:flex}
@@ -55,7 +55,7 @@ h1{margin:0 auto 0 0;align-self:center;font-size:clamp(20px,6.4vw,28px);font-wei
 #sl .mid{position:absolute;inset:0 auto 0 50%;width:2px;margin-left:-1px;background:rgba(173,207,222,.4)}
 #sl .fl{position:absolute;top:0;bottom:0;background:var(--air);opacity:.35}
 #sl .tp{position:absolute;top:5px;bottom:5px;width:10px;margin-left:-5px;border-radius:4px;background:var(--w)}
-#pct{flex:1.45;background:var(--ink);box-shadow:inset 0 0 0 1px var(--slate);color:var(--air);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:0;padding:0 2px}
+#pct{flex:0 0 76px;background:var(--ink);box-shadow:inset 0 0 0 1px var(--slate);color:var(--air);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:0;padding:0 2px}
 .fine{flex:0 0 48px}
 #cues{height:56px}#cues #bErase{flex:0 0 46px}
 .cue{position:relative;overflow:hidden;padding:0;background:var(--slate) center/cover;touch-action:none;border-radius:12px}
@@ -95,9 +95,9 @@ h1{margin:0 auto 0 0;align-self:center;font-size:clamp(20px,6.4vw,28px);font-wei
     <div id="empty"><b>Load a video of someone rapping</b><button class="go" id="bFirst">Import</button></div>
   </div>
   <div class="row">
-    <button id="bBack" class="nud" aria-label="Nudge back"><svg viewBox="0 0 24 24"><path d="M18 6l-6 6 6 6M11 6l-6 6 6 6"/></svg></button>
+    <button id="bBack" class="nud fine" aria-label="Nudge back"><svg viewBox="0 0 24 24"><path d="M18 6l-6 6 6 6M11 6l-6 6 6 6"/></svg></button>
     <button id="bPlay" aria-label="Start"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></button>
-    <button id="bFwd" class="nud" aria-label="Nudge forward"><svg viewBox="0 0 24 24"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg></button>
+    <button id="bFwd" class="nud fine" aria-label="Nudge forward"><svg viewBox="0 0 24 24"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg></button>
     <button id="bSrc" aria-label="Vocals or full sound">VOX</button>
     <button id="bRange" aria-label="Slider range">8%</button>
     <button id="pct" aria-label="Tempo change. Double tap for zero">0.00%</button>
@@ -126,7 +126,7 @@ let pos=0,posAt=0,on=false,bend=0,erase=false;
 const st={rate:1,range:8,lock:true,full:false};
 const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 // what MUM was doing, kept so a sudden stop can be traced
-const V='0.2.2';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
+const V='0.2.3';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
 function phase(p){try{if(p)localStorage.mumPhase=p;else delete localStorage.mumPhase;}catch(e){}}
 phase('');
 const phaseNow=()=>worker?'stripping':on?'playing':clip?'idle':'';
