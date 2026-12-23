@@ -57,7 +57,7 @@ h1{margin:0 auto 0 0;align-self:center;font-size:clamp(20px,6.4vw,28px);font-wei
 #sl .tp{position:absolute;top:5px;bottom:5px;width:10px;margin-left:-5px;border-radius:4px;background:var(--w)}
 #sl output{position:absolute;left:12px;top:0;bottom:0;display:flex;align-items:center;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;pointer-events:none;text-shadow:0 0 4px var(--ink),0 0 4px var(--ink)}
 #sl output.r{left:auto;right:12px}
-#bRange{flex:0 0 58px}
+.fine{flex:0 0 48px}
 #cues{height:56px}#cues #bErase{flex:0 0 46px}
 .cue{position:relative;overflow:hidden;padding:0;background:var(--slate) center/cover;touch-action:none;border-radius:12px}
 .cue b{position:absolute;left:6px;top:4px;font-size:13px;z-index:1}
@@ -98,12 +98,14 @@ h1{margin:0 auto 0 0;align-self:center;font-size:clamp(20px,6.4vw,28px);font-wei
     <button id="bPlay" aria-label="Start"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></button>
     <button id="bBack" class="nud" aria-label="Nudge back"><svg viewBox="0 0 24 24"><path d="M18 6l-6 6 6 6M11 6l-6 6 6 6"/></svg></button>
     <button id="bFwd" class="nud" aria-label="Nudge forward"><svg viewBox="0 0 24 24"><path d="M6 6l6 6-6 6M13 6l6 6-6 6"/></svg></button>
+    <button id="bRange" aria-label="Slider range">8%</button>
     <button id="bKey" aria-label="Key lock">KEY</button>
     <button id="bSrc" aria-label="Vocals or full sound">VOX</button>
   </div>
   <div class="row">
+    <button id="bDn" class="nud fine" aria-label="Tempo down a hair"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
     <div id="sl" role="slider" tabindex="0" aria-label="Tempo" aria-valuemin="-8" aria-valuemax="8" aria-valuenow="0"><div class="fl"></div><div class="mid"></div><div class="tp"></div><output id="pct">0.0%</output></div>
-    <button id="bRange" aria-label="Slider range">8%</button>
+    <button id="bUp" class="nud fine" aria-label="Tempo up a hair"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></button>
   </div>
   <div class="row" id="cues"></div>
 </div>
@@ -123,7 +125,7 @@ let pos=0,posAt=0,on=false,bend=0,erase=false;
 const st={rate:1,range:8,lock:true,full:false};
 const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 // what MUM was doing, kept so a sudden stop can be traced
-const V='0.1.5';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
+const V='0.1.6';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
 function phase(p){try{if(p)localStorage.mumPhase=p;else delete localStorage.mumPhase;}catch(e){}}
 phase('');
 const phaseNow=()=>worker?'stripping':on?'playing':clip?'idle':'';
@@ -350,14 +352,17 @@ $('bSrc').onclick=()=>st.full?setSrc(false):askFull();
 /* tempo slider: drags from wherever it is, so grabbing it never jumps the tempo */
 function setRate(r){const lim=st.range/100;pos=now();posAt=performance.now();r=Math.max(1-lim,Math.min(1+lim,r));st.rate=Math.round(r*1e4)/1e4;send({rate:st.rate});
   const x=(st.rate-1)/lim,sl=$('sl');sl.querySelector('.tp').style.left=`calc(5px + (100% - 10px)*${.5+x/2})`;const f=sl.querySelector('.fl');f.style.left=(x<0?50+x*50:50)+'%';f.style.width=Math.abs(x)*50+'%';
-  const p=(st.rate-1)*100;$('pct').textContent=(p>0?'+':'')+p.toFixed(st.range>16?1:2)+'%';$('pct').classList.toggle('r',x<0);
+  const p=(st.rate-1)*100;$('pct').textContent=(p>0?'+':'')+p.toFixed(2)+'%';$('pct').classList.toggle('r',x<0);
   sl.setAttribute('aria-valuenow',p.toFixed(2));sl.setAttribute('aria-valuemin',-st.range);sl.setAttribute('aria-valuemax',st.range);
-  $('bRange').textContent=st.range+'%';$('bpmV').textContent=clip&&clip.bpm?(clip.bpm*st.rate).toFixed(1):'--';save();}
+  $('bRange').textContent='\u00b1'+st.range+'%';$('bpmV').textContent=clip&&clip.bpm?(clip.bpm*st.rate).toFixed(1):'--';save();}
 {let sx,sr,tapT=0,mv;const sl=$('sl');
 sl.onpointerdown=e=>{sl.setPointerCapture(e.pointerId);sx=e.clientX;sr=st.rate;mv=false;};
 sl.onpointermove=e=>{if(sx===undefined)return;const d=e.clientX-sx;if(!mv&&Math.abs(d)<3)return;mv=true;setRate(sr+d/(sl.clientWidth-10)*2*st.range/100);};
 sl.onpointerup=()=>{if(!mv&&sx!==undefined){const t=performance.now();if(t-tapT<350)setRate(1);tapT=t;}sx=undefined;};sl.onpointercancel=()=>sx=undefined;
 sl.onkeydown=e=>{const d={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];if(d){e.preventDefault();setRate(st.rate+d*.0005);}};}
+// fine tempo: a tap is 0.05 percent, holding keeps it moving
+for(const[id,d]of[['bDn',-1],['bUp',1]]){let t;const el=$(id),step=()=>setRate(st.rate+d*.0005),up=()=>{clearTimeout(t);clearInterval(t);};
+  el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);step();up();t=setTimeout(()=>t=setInterval(step,70),400);};el.onpointerup=el.onpointercancel=up;}
 $('bRange').onclick=()=>{const o=[8,16,50];let i=o.indexOf(st.range);do i=(i+1)%3;while(Math.abs(st.rate-1)>o[i]/100+1e-6);st.range=o[i];setRate(st.rate);};
 let taps=[];$('bBpm').onpointerdown=()=>{if(!clip)return;const t=performance.now();if(taps.length&&t-taps[taps.length-1]>2000)taps=[];taps.push(t);taps=taps.slice(-9);
   $('bBpm').classList.add('tap');setTimeout(()=>$('bBpm').classList.remove('tap'),90);
