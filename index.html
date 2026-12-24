@@ -71,6 +71,8 @@ h1{margin:0 auto 0 0;align-self:center;font-size:clamp(20px,6.4vw,28px);font-wei
 #list .nm{flex:1;justify-content:flex-start;padding:0 12px;gap:10px;text-align:left}
 #list .nm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 #list .nm small{color:var(--air);font-size:12px}
+#list .ed{width:48px;color:var(--air)}
+#list input{flex:1;font:inherit;font-size:16px;color:var(--w);background:var(--ink);border:2px solid var(--air);border-radius:10px;padding:0 12px;outline:0;-webkit-user-select:text;user-select:text}
 #list .x{width:52px;color:var(--fire)}#list .x.sure{background:var(--fire);color:var(--ink);width:78px}
 #ver{flex:none;font-size:11px;color:var(--air);text-align:center}
 #scr,#disc{position:absolute;inset:0;width:100%;height:100%}#scr{object-fit:contain;background:#000;pointer-events:none}
@@ -135,7 +137,7 @@ let pos=0,posAt=0,on=false,bend=0,erase=false;
 const st={rate:1,range:8,lock:true,full:false};
 const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 // what MUM was doing, kept so a sudden stop can be traced
-const V='0.4.3';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
+const V='0.4.4';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
 function phase(p){try{if(p)localStorage.mumPhase=p;else delete localStorage.mumPhase;}catch(e){}}
 phase('');
 const phaseNow=()=>worker?'stripping':on?'playing':clip?'idle':'';
@@ -352,7 +354,13 @@ async function lib(){$('ver').textContent='MUM '+V+(lastStop?'. Last sudden stop
     x.className='x';x.innerHTML='<svg viewBox="0 0 24 24"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/></svg>';x.setAttribute('aria-label','Delete '+m.name);
     x.onclick=async()=>{if(!x.classList.contains('sure')){x.classList.add('sure');x.textContent='DELETE';return;}
       if(clip&&clip.id===m.id){clip.stored=false;clip.gone=true;clearTimeout(sT);}await db('meta','readwrite',s=>s.delete(m.id));await db('data','readwrite',s=>s.delete(IDBKeyRange.bound(m.id+':',m.id+';')));d.remove();};
-    d.append(b,x);L.append(d);}}
+    const n=document.createElement('button');n.className='ed';n.setAttribute('aria-label','Rename '+m.name);n.innerHTML='<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>';
+    n.onclick=()=>{const t=document.createElement('input');t.value=m.name;t.maxLength=60;t.enterKeyHint='done';t.setAttribute('aria-label','Clip name');let over=false;
+      const end=keep=>{if(over)return;over=true;const v=t.value.trim();if(keep&&v&&v!==m.name)rename(m,v).then(()=>{s.textContent=v;}).catch(()=>toast('Could not save that name.'));t.replaceWith(b);n.disabled=false;};
+      t.onblur=()=>end(true);t.onkeydown=e=>{if(e.key==='Enter')end(true);if(e.key==='Escape')end(false);};b.replaceWith(t);n.disabled=true;t.focus();t.select();};
+    d.append(b,n,x);L.append(d);}}
+async function rename(m,v){m.name=v;if(clip&&clip.id===m.id){clip.name=v;clearTimeout(sT);}
+  const now=await db('meta','readonly',s=>s.get(m.id));if(now)await db('meta','readwrite',s=>s.put(clip&&clip.id===m.id&&clip.stored?meta():{...now,name:v}));}
 $('bLib').onclick=lib;$('bClose').onclick=()=>$('lib').classList.add('hidden');
 
 /* transport */
