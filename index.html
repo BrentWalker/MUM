@@ -62,7 +62,7 @@ h1{margin:0 auto 0 0;align-self:center;font-size:clamp(20px,6.4vw,28px);font-wei
 .cue span{position:absolute;left:0;right:0;bottom:4px;font-size:10px;z-index:1;font-variant-numeric:tabular-nums}
 .cue.set::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(49,48,67,.35),rgba(49,48,67,.75));border-radius:inherit;box-shadow:inset 0 0 0 2px var(--air)}
 .cue.hit{filter:brightness(1.6)}
-#cues.mv .cue:not(.set){outline:1.5px dashed var(--air);outline-offset:-4px}.cue.over{background:var(--water)}.cue.drag{z-index:3;box-shadow:0 6px 16px rgba(0,0,0,.5)}
+#app.cuing #bBack,#app.cuing #bFwd,#cues.mv .cue:not(.set){outline:1.5px dashed var(--air);outline-offset:-4px}.cue.over{background:var(--water)}.cue.drag{z-index:3;box-shadow:0 6px 16px rgba(0,0,0,.5)}
 #cues.er .cue.set::before{box-shadow:inset 0 0 0 2px var(--fire)}
 #lib{position:fixed;inset:0;z-index:5;background:rgba(49,48,67,.94);display:flex;justify-content:center;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
 #lib>div{width:100%;max-width:536px;display:flex;flex-direction:column;gap:10px}
@@ -135,7 +135,7 @@ let pos=0,posAt=0,on=false,bend=0,erase=false;
 const st={rate:1,range:8,lock:true,full:false};
 const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 // what MUM was doing, kept so a sudden stop can be traced
-const V='0.4.2';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
+const V='0.4.3';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
 function phase(p){try{if(p)localStorage.mumPhase=p;else delete localStorage.mumPhase;}catch(e){}}
 phase('');
 const phaseNow=()=>worker?'stripping':on?'playing':clip?'idle':'';
@@ -357,11 +357,15 @@ $('bLib').onclick=lib;$('bClose').onclick=()=>$('lib').classList.add('hidden');
 
 /* transport */
 $('bPlay').onclick=()=>setPlay(!on);
-const nudge=(b,dir)=>{let t0=0,rep;const el=$(b);
-  el.onpointerdown=e=>{if(!clip)return;el.setPointerCapture(e.pointerId);t0=performance.now();
+// while a cue is held, the arrows move that cue instead
+let cueHeld=null;
+const nudge=(b,dir)=>{let t0=0,rep,cue=null;const el=$(b);
+  el.onpointerdown=e=>{if(!clip)return;el.setPointerCapture(e.pointerId);
+    if(cueHeld){const h=cue=cueHeld;let n=0;h.shift(dir,true);rep=setTimeout(()=>rep=setInterval(()=>{if(cueHeld!==h){clearInterval(rep);return;}n++;cue.ran=true;h.shift(dir*(n>20?3:1),false);},60),350);return;}
+    t0=performance.now();
     if(on){pos=now();posAt=t0;bend=dir*.05;send({bend});}
     else{const step=()=>seek(now()+dir*SR*.01);step();rep=setTimeout(()=>rep=setInterval(step,60),350);}};
-  const up=()=>{clearTimeout(rep);clearInterval(rep);if(!t0)return;const left=160-(performance.now()-t0);t0=0;const end=()=>{pos=now();posAt=performance.now();bend=0;send({bend:0});};left>0?setTimeout(()=>{if(!t0)end();},left):end();};
+  const up=()=>{clearTimeout(rep);clearInterval(rep);if(cue){if(cueHeld===cue&&cue.ran)cue.shift(0,true);cue.ran=false;cue=null;return;}if(!t0)return;const left=160-(performance.now()-t0);t0=0;const end=()=>{pos=now();posAt=performance.now();bend=0;send({bend:0});};left>0?setTimeout(()=>{if(!t0)end();},left):end();};
   el.onpointerup=up;el.onpointercancel=up;};
 nudge('bBack',-1);nudge('bFwd',1);
 const keyUI=()=>$('bKey').classList.toggle('on',st.lock);
@@ -441,7 +445,7 @@ DISC.onpointerup=DISC.onpointercancel=e=>{if(hand&&e.pointerId===hand.id)letGo()
 /* cues */
 $('cues').innerHTML=[1,2,3,4].map(i=>`<button class="cue" aria-label="Cue ${i}"><b>${i}</b><span></span></button>`).join('')+`<button id="bErase" aria-label="Erase a cue"><svg viewBox="0 0 24 24"><path d="M8 20h12M5 14l8.500-8.500a2 2 0 0 1 2.800 0l3.200 3.200a2 2 0 0 1 0 2.800L11 20H8l-3-3a2 2 0 0 1 0-3zM9.500 9.500l6 6"/></svg></button>`;
 const cueB=[...document.querySelectorAll('.cue')];
-function drawCues(){cueB.forEach((b,i)=>{const c=clip&&clip.cues[i];b.classList.toggle('set',!!c);b.style.backgroundImage=c&&c.th?`url(${c.th})`:'';b.lastChild.textContent=c?fmt(c.t):'';});}
+function drawCues(){cueB.forEach((b,i)=>{const c=clip&&clip.cues[i];b.classList.toggle('set',!!c);b.style.backgroundImage=c&&c.th?`url(${c.th})`:'';b.lastChild.textContent=c?Math.floor(c.t/60)+':'+(Math.floor(c.t%60*100)/100).toFixed(2).padStart(5,'0'):'';});}
 const setErase=v=>{erase=v;$('bErase').classList.toggle('on',v);$('cues').classList.toggle('er',v);};
 $('bErase').onclick=()=>setErase(!erase);
 cueB.forEach((b,i)=>b.onpointerdown=e=>{if(!clip)return;b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),110);
@@ -455,14 +459,17 @@ cueB.forEach((b,i)=>b.onpointerdown=e=>{if(!clip)return;b.classList.add('hit');s
 
 // hold a cue to pick it up, then drop it on an empty slot. The press still fires at once; dragging it puts the sound back where it was
 function hold(b,i,e){
-  const x=e.clientX,y=e.clientY,c=clip,was={on,pos:now(),t:performance.now()};let up=false,moved=false,to=-1;
+  const x=e.clientX,y=e.clientY,c=clip,was={on,pos:now(),t:performance.now()};let up=false,moved=false,shifted=false,to=-1;
   b.setPointerCapture(e.pointerId);
-  const T=setTimeout(()=>{if(clip!==c)return;up=true;b.classList.add('drag');$('cues').classList.add('mv');},420);
+  const T=setTimeout(()=>{if(clip!==c)return;up=true;b.classList.add('drag');$('cues').classList.add('mv');$('app').classList.add('cuing');
+    // each step is a hundredth of a second, and it plays from the new spot so you can hear it
+    cueHeld={shift(d,play){if(moved||!c.cues[i]||clip!==c)return;shifted=true;const q=c.cues[i];q.t=Math.max(0,Math.min((c.n-1)/SR,Math.round(q.t*100+d)/100));drawCues();save();if(play)setPlay(true,Math.round(q.t*SR));}};},420);
   b.onpointermove=m=>{const dx=m.clientX-x,dy=m.clientY-y;if(!up){if(Math.hypot(dx,dy)>14)clearTimeout(T);return;}
-    if(!moved){if(Math.hypot(dx,dy)<8)return;moved=true;setPlay(was.on,Math.min(c.n-1,was.pos+(was.on?(performance.now()-was.t)/1000*SR*st.rate:0)));}
+    if(shifted)return;
+    if(!moved){if(Math.hypot(dx,dy)<8)return;moved=true;$('app').classList.remove('cuing');setPlay(was.on,Math.min(c.n-1,was.pos+(was.on?(performance.now()-was.t)/1000*SR*st.rate:0)));}
     b.style.transform=`translate(${dx}px,${dy}px) scale(1.06)`;to=cueB.findIndex((q,k)=>{const r=q.getBoundingClientRect();return k!==i&&!c.cues[k]&&m.clientX>=r.left-3&&m.clientX<=r.right+3&&m.clientY>r.top-40&&m.clientY<r.bottom+40;});
     cueB.forEach((q,k)=>q.classList.toggle('over',k===to));};
-  const end=ok=>()=>{clearTimeout(T);b.onpointermove=b.onpointerup=b.onpointercancel=null;b.style.transform='';b.classList.remove('drag');$('cues').classList.remove('mv');cueB.forEach(q=>q.classList.remove('over'));
+  const end=ok=>()=>{clearTimeout(T);cueHeld=null;$('app').classList.remove('cuing');b.onpointermove=b.onpointerup=b.onpointercancel=null;b.style.transform='';b.classList.remove('drag');$('cues').classList.remove('mv');cueB.forEach(q=>q.classList.remove('over'));
     if(ok&&up&&to>=0&&clip===c){c.cues[to]=c.cues[i];c.cues[i]=null;drawCues();save();}};
   b.onpointerup=end(true);b.onpointercancel=end(false);}
 
