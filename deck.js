@@ -1,10 +1,10 @@
 // The turntable. Key lock off: plain varispeed. Key lock on: WSOLA time stretch, pitch stays put.
 const W=1764,HS=882,SR=440;
 class Deck extends AudioWorkletProcessor{
-  constructor(){super();this.F=this.V=null;this.ready=null;this.n=0;this.pos=0;this.on=false;this.rate=1;this.bend=0;this.lock=true;this.full=false;
+  constructor(){super();this.F=this.V=null;this.n=0;this.pos=0;this.on=false;this.rate=1;this.bend=0;this.lock=true;this.full=false;
     this.win=new Float32Array(W);for(let i=0;i<W;i++)this.win[i]=.5-.5*Math.cos(2*Math.PI*i/W);
     this.tl=new Float32Array(HS);this.tr=new Float32Array(HS);this.hl=new Float32Array(HS);this.hr=new Float32Array(HS);this.hi=HS;this.prev=-1;
-    this.ll=this.lr=0;this.dl=this.dr=0;this.brk=false;this.g=0;this.tick=0;
+    this.ll=this.lr=0;this.dl=this.dr=0;this.brk=false;this.tick=0;
     this.port.onmessage=e=>{const m=e.data;
       if(m.load){this.F=m.load.F;this.n=m.load.n;this.V=[new Int16Array(this.n),new Int16Array(this.n)];this.done=new Uint8Array(Math.ceil(this.n/HS)+1);this.pos=0;this.on=false;this.cut();}
       if('F'in m){this.F=m.F;this.cut();} // the full track comes and goes, the vocals stay
@@ -19,7 +19,7 @@ class Deck extends AudioWorkletProcessor{
   cut(){this.brk=true;this.hi=HS;this.prev=-1;}
   at(c,i){if(i<0||i>=this.n)return 0;const v=this.done[(i/HS)|0];return this.F&&(this.full||!v)?this.F[c][i]/32768:v?this.V[c][i]/32768:0;}
   // next 20 ms of stretched sound
-  hop(sp){const t=Math.round(this.pos);let s=t;
+  hop(){const t=Math.round(this.pos);let s=t;
     if(this.prev<0){for(let i=0;i<HS;i++){const w=1-this.win[i];this.tl[i]=this.at(0,t+i)*w;this.tr[i]=this.at(1,t+i)*w;}}
     else{const nat=this.prev+HS;
       if(Math.abs(nat-t)<=2)s=nat;
