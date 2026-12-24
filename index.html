@@ -135,7 +135,7 @@ let pos=0,posAt=0,on=false,bend=0,erase=false;
 const st={rate:1,range:8,lock:true,full:false};
 const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 // what MUM was doing, kept so a sudden stop can be traced
-const V='0.4.0';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
+const V='0.4.1';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
 function phase(p){try{if(p)localStorage.mumPhase=p;else delete localStorage.mumPhase;}catch(e){}}
 phase('');
 const phaseNow=()=>worker?'stripping':on?'playing':clip?'idle':'';
@@ -155,21 +155,21 @@ function audio(){
   if(ctx.state!=='running')ctx.resume().catch(()=>{});
   return nodeP;}
 let sentAt=0,vel=null,slipP=0,dropAt=0;
-/* effects. DELAY is one echo per beat, DELAY 2X is two, both in time with the BPM on screen. Turning one on takes over from the other. Switching it off only stops feeding it, so the echoes fade out on their own */
-let fx=null,dly=-1;
+/* effects. DELAY is one echo per beat, DELAY 2X is two, both in time with the BPM on screen. They only take in sound while held. Letting go stops feeding them, so the echoes fade out on their own */
+let fx=null;const dly=[0,0]; // when each was pressed, 0 if it isn't
 // the first echo has its own line, so its last sliver can be trimmed without touching echoes already ringing
 function makeFx(c,src){const G=v=>{const g=c.createGain();g.gain.value=v;return g;},F=(t,f)=>{const b=c.createBiquadFilter();b.type=t;b.frequency.value=f;return b;};
   const send=G(0),hp=F('highpass',220),d=c.createDelay(4),trim=G(1),lp=F('lowpass',3600),fb=G(.45),d2=c.createDelay(4),wet=G(.5);d.delayTime.value=d2.delayTime.value=.6;
   src.connect(send);send.connect(hp);hp.connect(d);d.connect(trim);trim.connect(lp);lp.connect(fb);fb.connect(d2);d2.connect(lp);lp.connect(wet);wet.connect(c.destination);
   const ramp=(p,v,at,len)=>{p.setValueAtTime(p===send.gain?1-v:v?0:1,at);p.linearRampToValueAtTime(v,at+len);};
-  return{send,d,d2,feed(v,t){const n=c.currentTime,p=send.gain;p.cancelScheduledValues(n);ramp(p,v?1:0,n,.005);
-    // sound already on its way to your ears when you tap would still slip in, so drop that last bit from the first echo
-    if(!v){const late=Math.min(.35,.12+(c.outputLatency||c.baseLatency||0)),e=n+t;ramp(trim.gain,0,Math.max(n,e-late),.006);ramp(trim.gain,1,e+.012,.006);}}};}
+  return{send,d,d2,feed(v,t,held){const n=c.currentTime,p=send.gain;p.cancelScheduledValues(n);ramp(p,v?1:0,n,.005);
+    // sound already on its way to your ears when you tap would still slip in, so drop that last bit from the first echo (less on a quick stab, so it still comes through)
+    if(!v){const late=Math.min(.35,held*.3,.12+(c.outputLatency||c.baseLatency||0)),e=n+t;ramp(trim.gain,0,Math.max(n,e-late),.006);ramp(trim.gain,1,e+.012,.006);}}};}
 const beat=()=>60/((clip&&clip.bpm||90)*st.rate);
 const fxT=i=>Math.min(3.9,beat()/(i+1));
 function fxTime(){if(fx)fx.forEach((x,i)=>{const t=fxT(i);if(Math.abs(t-(x.t||0))>1e-4){x.t=t;for(const q of[x.d,x.d2])q.delayTime.setTargetAtTime(t,ctx.currentTime,.06);}});}
-function setDelay(i){const was=dly;dly=was===i?-1:i;[0,1].forEach(k=>{const b=$('fx'+(k+1));b.classList.toggle('on',k===dly);b.setAttribute('aria-pressed',k===dly);});
-  const go=()=>{if(was>=0)fx[was].feed(false,fx[was].t);if(dly>=0)fx[dly].feed(true,fx[dly].t);};if(fx)go();else audio().then(()=>{if(dly>=0)fx[dly].feed(true,fx[dly].t);}).catch(()=>{});}
+function setDelay(i,v){if(!!dly[i]===v)return;const held=v?0:(performance.now()-dly[i])/1000;dly[i]=v?performance.now():0;const b=$('fx'+(i+1));b.classList.toggle('on',v);b.setAttribute('aria-pressed',v);
+  if(fx)fx[i].feed(v,fx[i].t,held);else if(v)audio().then(()=>{if(dly[i])fx[i].feed(true,fx[i].t);}).catch(()=>{});}
 function send(m){if(node)node.port.postMessage(m);if('on'in m||'seek'in m)sentAt=performance.now();}
 addEventListener('pointerdown',()=>{if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{});},true);
 const ahead=v=>Math.min(250,performance.now()-posAt)/1000*SR*v,runs=()=>on?st.rate*(1+bend):0;
@@ -391,7 +391,8 @@ sl.onkeydown=e=>{const d={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.ke
 // fine tempo: a tap is 0.05 percent, holding keeps it moving
 for(const[id,d]of[['bDn',-1],['bUp',1]]){let t;const el=$(id),step=()=>setRate(st.rate+d*.0005),up=()=>{clearTimeout(t);clearInterval(t);};
   el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);step();up();t=setTimeout(()=>t=setInterval(step,70),400);};el.onpointerup=el.onpointercancel=up;}
-[0,1].forEach(i=>{const b=$('fx'+(i+1));b.onpointerdown=()=>setDelay(i);b.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();setDelay(i);}};});
+[0,1].forEach(i=>{const b=$('fx'+(i+1)),off=()=>setDelay(i,false);b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);setDelay(i,true);};b.onpointerup=b.onpointercancel=b.onlostpointercapture=b.onblur=b.onkeyup=off;b.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();setDelay(i,true);}};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)off();});});
 let pctT=0;$('pct').onclick=()=>{const t=performance.now();if(t-pctT<350)setRate(1);pctT=t;};
 $('bRange').onclick=()=>{const o=[8,16,50];let i=o.indexOf(st.range);do i=(i+1)%3;while(Math.abs(st.rate-1)>o[i]/100+1e-6);st.range=o[i];setRate(st.rate);};
 let taps=[];$('bBpm').onpointerdown=()=>{if(!clip)return;const t=performance.now();if(taps.length&&t-taps[taps.length-1]>2000)taps=[];taps.push(t);taps=taps.slice(-9);
