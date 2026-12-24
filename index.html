@@ -23,7 +23,8 @@ button:active{filter:brightness(1.25)}
 button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--w);outline-offset:2px}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 header{display:flex;gap:6px;align-items:stretch;height:38px;flex:none}
-h1{margin:0 auto 0 0;align-self:center;font-size:clamp(20px,6.4vw,28px);font-weight:800;letter-spacing:.02em;color:var(--air);line-height:1}
+#bNext{flex:1;margin-right:auto;padding:0;background:none;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;letter-spacing:0;color:var(--air);line-height:1}
+#bNext b{font-size:clamp(20px,6.4vw,26px);font-weight:800;letter-spacing:.02em}#which{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:1.1;color:var(--w)}#which:empty{display:none}
 #bBpm{min-width:92px;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
 #bBpm small{font-size:10px;font-weight:600;color:var(--air)}
 #bBpm.tap{background:var(--fire);color:var(--ink)}
@@ -72,7 +73,8 @@ h1{margin:0 auto 0 0;align-self:center;font-size:clamp(20px,6.4vw,28px);font-wei
 #list .nm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 #list .nm small{color:var(--air);font-size:12px}
 #list .ed{width:48px;color:var(--air)}
-#list input{flex:1;font:inherit;font-size:16px;color:var(--w);background:var(--ink);border:2px solid var(--air);border-radius:10px;padding:0 12px;outline:0;-webkit-user-select:text;user-select:text}
+.lr{flex:none;display:flex;gap:6px;height:46px}.lr>*{flex:1}#lib #bClose{flex:0 0 48px}#bSave{flex:1.7;background:var(--water);color:var(--ink);font-weight:700}#bSave.rdy,#bYes{background:var(--fire);color:var(--ink);font-weight:700}#bNew{color:var(--fire)}#ask{height:auto;min-height:46px;align-items:center;font-size:13px}#ask span{flex:1.6}#ask button{height:46px}#bOpen2{height:44px;padding:0 16px;background:none;box-shadow:inset 0 0 0 1px var(--air);color:var(--air)}#list .cur{box-shadow:inset 0 0 0 2px var(--water)}
+#list input,#sess{flex:1;font:inherit;font-size:16px;color:var(--w);background:var(--ink);border:2px solid var(--air);border-radius:10px;padding:0 12px;outline:0;-webkit-user-select:text;user-select:text}
 #list .x{width:52px;color:var(--fire)}#list .x.sure{background:var(--fire);color:var(--ink);width:78px}
 #ver{flex:none;font-size:11px;color:var(--air);text-align:center}
 #scr,#disc{position:absolute;inset:0;width:100%;height:100%}#scr{object-fit:contain;background:#000;pointer-events:none}
@@ -86,13 +88,14 @@ h1{margin:0 auto 0 0;align-self:center;font-size:clamp(20px,6.4vw,28px);font-wei
 #fx3.slip{background:var(--fire)}
 #fx button:not(.on){background:var(--purple)}
 #toast{position:fixed;left:50%;top:calc(60px + env(safe-area-inset-top));transform:translateX(-50%);max-width:88vw;background:var(--air);color:var(--ink);font-size:13px;padding:10px 14px;border-radius:10px;z-index:9;text-align:center}
+#lib:not(.hidden)~#toast{top:auto;bottom:calc(150px + env(safe-area-inset-bottom))}
 @media(max-height:620px){#cues{height:48px}.row{height:42px}#zoom{height:40px}#app{gap:6px}}
 </style>
 </head>
 <body>
 <div id="app">
   <header>
-    <h1 aria-label="MUM, Mash Up Maker">MUM</h1>
+    <button id="bNext" aria-label="Next video in this session"><b>MUM</b><span id="which"></span></button>
     <button id="bBpm" aria-label="Tempo. Tap in time to set it"><span id="bpmV">--</span><small>BPM</small></button>
     <button id="bLib" aria-label="Load a video"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10v6M9 13h6"/></svg></button>
   </header>
@@ -103,7 +106,7 @@ h1{margin:0 auto 0 0;align-self:center;font-size:clamp(20px,6.4vw,28px);font-wei
     <div id="waves"><canvas id="zoom"></canvas><canvas id="over"></canvas></div>
     <div id="prog" class="hidden"><i></i><span></span></div>
     <button class="go hidden" id="hear">Play it once to read the sound</button>
-    <div id="empty"><b>Load a video of someone rapping</b><button class="go" id="bFirst">Import</button></div>
+    <div id="empty"><b>Load a video of someone rapping</b><button class="go" id="bFirst">Import</button><button id="bOpen2">OPEN SESSION</button></div>
   </div>
   <div class="row">
     <button id="bBack" class="nud fine" aria-label="Nudge back"><svg viewBox="0 0 24 24"><path d="M18 6l-6 6 6 6M11 6l-6 6 6 6"/></svg></button>
@@ -122,12 +125,15 @@ h1{margin:0 auto 0 0;align-self:center;font-size:clamp(20px,6.4vw,28px);font-wei
   <div class="row" id="fx"><button id="fx1" aria-label="Delay" aria-pressed="false">DELAY</button><button id="fx2" aria-label="Delay, double speed" aria-pressed="false">DELAY 2X</button><button id="fx3" aria-label="Vinyl scratch. Hold for slip mode" aria-pressed="false">VINYL</button><button id="bKey" aria-label="Key lock">KEY</button></div>
 </div>
 <div id="lib" class="hidden"><div>
-  <div style="flex:none;display:flex;gap:6px"><button class="go" id="bAdd" style="flex:1">Import video</button><button id="bClose" style="width:52px" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="lr"><input id="sess" maxlength="40" aria-label="Session name" autocomplete="off"><button id="bClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="lr"><button id="bSave">SAVE SESSION</button><button id="bOpen">OPEN</button><button id="bNew">NEW</button></div>
+  <div id="ask" class="lr hidden"><span></span><button id="bYes"></button><button id="bNo">CANCEL</button></div>
   <div id="list"></div>
+  <button class="go" id="bAdd" style="flex:none">Add video</button>
   <div id="ver"></div>
 </div></div>
 <div id="toast" class="hidden" role="status"></div>
-<input type="file" id="file" accept="video/*" class="hidden">
+<input type="file" id="file" accept="video/*" class="hidden"><input type="file" id="fZip" accept=".zip,application/zip" class="hidden">
 <script>
 {
 const $=i=>document.getElementById(i),SR=44100,MAXS=600,BIN=441,vid=$('vid');
@@ -137,7 +143,7 @@ let pos=0,posAt=0,on=false,bend=0,erase=false;
 const st={rate:1,range:8,lock:true,full:false};
 const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 // what MUM was doing, kept so a sudden stop can be traced
-const V='0.4.4';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
+const V='0.5.0';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
 function phase(p){try{if(p)localStorage.mumPhase=p;else delete localStorage.mumPhase;}catch(e){}}
 phase('');
 const phaseNow=()=>worker?'stripping':on?'playing':clip?'idle':'';
@@ -226,12 +232,14 @@ async function setPlay(v,seek){if(!clip)return;const c=clip;await audio();if(c!=
   if(v&&seek===undefined&&vid.paused)vroll((now()+clip.off)/SR);playUI();}
 function seek(s){pos=Math.max(0,Math.min(clip.n-1,s));posAt=performance.now();send({seek:pos});}
 
-/* storage */
+/* storage: everything on the phone belongs to the one session being worked on, like VBM-16. Other sessions live in zip files */
+const mem=(k,v)=>{try{if(v===undefined)return localStorage['mum'+k];localStorage['mum'+k]=v;}catch(e){}};
+const dirty=v=>{if(v===undefined)return mem('Dirty')!=='0';mem('Dirty',v?1:0);if(v)packed(null);};
 const dbP=new Promise(r=>{try{const q=indexedDB.open('mum',1);q.onupgradeneeded=()=>{q.result.createObjectStore('meta',{keyPath:'id'});q.result.createObjectStore('data');};q.onsuccess=()=>r(q.result);q.onerror=()=>r(null);}catch(e){r(null);}});
 async function db(store,mode,f){const d=await dbP;if(!d)return null;return new Promise((r,j)=>{let q;const t=d.transaction(store,mode);try{q=f(t.objectStore(store));}catch(e){j(e);return;}t.oncomplete=()=>r(q&&q.result);t.onabort=t.onerror=()=>j(t.error);});}
-const meta=()=>({id:clip.id,name:clip.name,dur:clip.n/SR,bpm:clip.bpm,cues:clip.cues,done:clip.done,off:clip.off,n:clip.n,cut:!clip.trim,rate:st.rate,range:st.range,lock:st.lock});
+const meta=(c=clip)=>({id:c.id,name:c.name,dur:c.n/SR,bpm:c.bpm,cues:c.cues,done:c.done,off:c.off,n:c.n,cut:!c.trim,a:c.a,b:c.b,...(c===clip?{rate:st.rate,range:st.range,lock:st.lock}:{rate:1,range:8,lock:true})});
 const saveNow=()=>{if(clip&&clip.stored){clearTimeout(sT);return db('meta','readwrite',s=>s.put(meta())).catch(()=>{});}};
-let sT;function save(){if(!clip||!clip.stored)return;clearTimeout(sT);const m=meta();sT=setTimeout(()=>db('meta','readwrite',s=>s.put(m)).catch(()=>{}),250);}
+let sT,quiet=false;function save(){if(!clip||!clip.stored||quiet)return;const m=meta(),j=JSON.stringify(m);if(j===clip.last)return;clip.last=j;dirty(true);clearTimeout(sT);sT=setTimeout(()=>db('meta','readwrite',s=>s.put(m)).catch(()=>{}),250);}
 
 /* load */
 // if the graphics chip ever takes the page down, the next load skips it
@@ -314,23 +322,26 @@ async function open(file,rec){
   if(rec&&rec.cut){if(L){L=cutTo(L,rec);R=cutTo(R,rec);}
     Object.assign(c,{cues:rec.cues,bpm:rec.bpm,done:whole,stored:true,off:rec.off,n:rec.n});st.range=rec.range;st.lock=rec.lock;deck(c,L,R,rec.off,rec.rate);while(got.length)part(c,...got.shift());prog('');
     if(!c.done)strip(c,L,R,me,at);return;}
-  c.bpm=findBpm(L,R);c.trim=true;c.a=0;c.b=L.length;deck(c,L,R,0,1);prog('');trimUI();
+  c.bpm=rec&&rec.bpm||findBpm(L,R);c.trim=true;c.a=0;c.b=L.length;
+  if(rec){c.stored=true;c.cues=rec.cues;if(rec.b){c.a=Math.min(rec.a,c.b);c.b=Math.min(rec.b,c.b);}st.range=rec.range||st.range;}
+  deck(c,L,R,0,rec&&rec.rate||1);prog('');if(!rec)stash(c);
   $('bStrip').onclick=()=>{const a=Math.min(c.a,c.b),b=Math.max(c.a,c.b);if(b-a<SR){toast('Pick at least one second.');return;}
     const p=Math.max(0,now()-a);c.trim=false;L=L.slice(a,b);R=R.slice(a,b);if(L.length>SR*8)c.bpm=findBpm(L,R)||c.bpm;
     c.cues=c.cues.map(q=>q&&q.t*SR>=a&&q.t*SR<b?{...q,t:q.t-a/SR}:null);
     deck(c,L,R,a,st.rate);seek(p<c.n?p:0);trimUI();$('bStrip').onclick=null;strip(c,L,R,me);L=R=null;};}
 const cutTo=(a,q)=>{const o=new Int16Array(q.n);o.set(a.subarray(q.off,q.off+q.n));return o;};
 // put a sound on the deck
-function deck(c,L,R,off,rate){const n=L?L.length:c.n,N=Math.ceil(n/BIN);Object.assign(c,{off,n,hasF:!!L,pf:new Uint16Array(N),pv:new Uint16Array(N),upTo:0});if(L)peaks(L,R,0,c.pf);
-  hand=null;vel=null;slipP=0;$('disc').classList.remove('held');shelf.length=0;uncover();clip=c;pos=0;posAt=performance.now();on=false;playUI();send({load:{F:L?[L,R]:null,n},on:false});setRate(rate);send({lock:st.lock});keyUI();setSrc(false);drawCues();trimUI();}
+function deck(c,L,R,off,rate){quiet=true;const n=L?L.length:c.n,N=Math.ceil(n/BIN);Object.assign(c,{off,n,hasF:!!L,pf:new Uint16Array(N),pv:new Uint16Array(N),upTo:0});if(L)peaks(L,R,0,c.pf);
+  hand=null;vel=null;slipP=0;$('disc').classList.remove('held');shelf.length=0;uncover();clip=c;pos=0;posAt=performance.now();on=false;playUI();send({load:{F:L?[L,R]:null,n},on:false});setRate(rate);send({lock:st.lock});keyUI();setSrc(false);drawCues();trimUI();which();quiet=false;c.last=JSON.stringify(meta());}
 function part(c,l,r,at){peaks(l,r,at,c.pv);c.upTo=at+l.length;send({part:{L:l,R:r,at}});}
-function trimUI(){const t=!!(clip&&clip.trim);$('trim').classList.toggle('hidden',!t);$('stage').classList.toggle('trim',t);if(t)$('bStrip').textContent='STRIP THE BEAT '+fmt(Math.abs(clip.b-clip.a)/SR);}
+function trimUI(){const t=!!(clip&&clip.trim);$('trim').classList.toggle('hidden',!t);$('stage').classList.toggle('trim',t);if(t){$('bStrip').textContent='STRIP THE BEAT '+fmt(Math.abs(clip.b-clip.a)/SR);if(clip.stored)save();}}
 const edge=(x)=>{if(!clip||!clip.trim)return;const p=Math.round(now()),lo=Math.min(clip.a,clip.b),hi=Math.max(clip.a,clip.b);
   if(x<0){clip.a=p;clip.b=p>=hi?clip.n:hi;}else{clip.b=p;clip.a=p<=lo?0:lo;}trimUI();};
 $('bIn').onclick=()=>edge(-1);$('bOut').onclick=()=>edge(1);
+function stash(c){c.stash=db('data','readwrite',s=>s.put(c.file,c.id+':video')).then(d=>{if(d!==null&&!c.gone){c.stored=true;dirty(true);return clip===c?saveNow():db('meta','readwrite',s=>s.put(meta(c)));}}).catch(()=>toast('No room to save this one. It still plays.'));}
 // split the vocals once, then keep them
 function strip(c,L,R,me,from=0){phase('stripping');
-  if(!c.stored)db('data','readwrite',s=>s.put(c.file,c.id+':video')).then(d=>{if(d!==null&&!c.gone){c.stored=true;if(clip===c)save();}}).catch(()=>toast('No room to save this one. It still plays.'));
+  if(!c.stored)stash(c);else if(!from){dirty(true);saveNow();}
   let t0,dog,p0=from/c.n,full=false;const useGpu=!IOS&&gpuFlag()!=='no'; // on iPhone the processor is the steady choice
   prog('Getting the vocal model',0);
   const w=worker=new Worker('./strip.js',{type:'module'}),mine=()=>me===job&&worker===w,end=()=>{clearTimeout(dog);w.terminate();if(worker===w)worker=null;};
@@ -343,24 +354,92 @@ function strip(c,L,R,me,from=0){phase('stripping');
       if(m.gpu){gpuFlag('try');dog=setTimeout(()=>{if(!mine())return;gpuFlag('no');end();strip(c,L,R,me,c.upTo);},60000);}}
     if(m.t==='part'){clearTimeout(dog);gpuFlag('ok');part(c,m.L,m.R,m.at);if(!c.gone)db('data','readwrite',s=>s.put([m.L,m.R],c.id+':'+m.at)).catch(()=>{if(!full)toast('No room to save the vocals. They still play.');full=true;});const left=(performance.now()-t0)/(m.p-p0)*(1-m.p)/1000;prog('Stripping the beat, '+fmt(left).split('.')[0]+' left',m.p);}
     if(m.t==='err')fail(m.m);
-    if(m.t==='done'){end();prog('');phase(on?'playing':'idle');c.done=!full;saveNow();w.onmessage=null;if(!st.full)dropFull(c);}};
+    if(m.t==='done'){end();prog('');phase(on?'playing':'idle');c.done=!full;dirty(true);saveNow();w.onmessage=null;if(!st.full)dropFull(c);}};
   w.postMessage({L,R,gpu:useGpu,from});}
 $('file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)open(f);};
 const pick=()=>{audio();$('file').click();};$('bFirst').onclick=pick;$('bAdd').onclick=pick;
 async function openRec(m){const f=await db('data','readonly',s=>s.get(m.id+':video')).catch(()=>null);if(f)open(f,m);else toast('That video is gone from this phone.');}
-async function lib(){$('ver').textContent='MUM '+V+(lastStop?'. Last sudden stop: '+lastStop:'');$('lib').classList.remove('hidden');const L=$('list');L.textContent='';const all=(await db('meta','readonly',s=>s.getAll()).catch(()=>null))||[];
-  for(const m of all.sort((a,b)=>b.id-a.id)){const d=document.createElement('div'),b=document.createElement('button'),s=document.createElement('span'),i=document.createElement('small'),x=document.createElement('button');
-    b.className='nm';s.textContent=m.name;i.textContent=(m.bpm?m.bpm.toFixed(1)+' BPM  ':'')+fmt(m.dur).split('.')[0];b.append(s,i);b.onclick=()=>openRec(m);
+const clips=async()=>((await db('meta','readonly',s=>s.getAll()).catch(()=>null))||[]).sort((a,b)=>a.id-b.id);
+// under the title: which video of the session this is
+async function which(){const all=await clips(),i=clip?all.findIndex(m=>m.id===clip.id):-1;$('which').textContent=!clip?'':(all.length>1&&i>=0?(i+1)+'/'+all.length+' ':'')+clip.name;}
+// tap the title: on to the next video. It loads and waits
+let hop=false;
+$('bNext').onclick=async()=>{if(hop)return;hop=true;try{if(clip){clearTimeout(sT);if(clip.stash)await clip.stash;await saveNow();}const all=await clips(),i=clip?all.findIndex(m=>m.id===clip.id):-1;
+  if(all.length>1||(all.length&&!clip))await openRec(all[(i+1)%all.length]);else if(clip)toast('Only one video in this session. Add another from the folder.');}finally{hop=false;}};
+async function lib(){ask();$('sess').value=mem('Sess')||'My session';$('ver').textContent='MUM '+V+(lastStop?'. Last sudden stop: '+lastStop:'');$('lib').classList.remove('hidden');if(clip&&clip.stash)await clip.stash;const L=$('list'),all=await clips();L.textContent='';
+  for(const m of all){const d=document.createElement('div'),b=document.createElement('button'),s=document.createElement('span'),i=document.createElement('small'),x=document.createElement('button');
+    b.className='nm'+(clip&&clip.id===m.id?' cur':'');s.textContent=m.name;i.textContent=(m.bpm?m.bpm.toFixed(1)+' BPM  ':'')+fmt(m.dur).split('.')[0];b.append(s,i);b.onclick=()=>openRec(m);
     x.className='x';x.innerHTML='<svg viewBox="0 0 24 24"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/></svg>';x.setAttribute('aria-label','Delete '+m.name);
     x.onclick=async()=>{if(!x.classList.contains('sure')){x.classList.add('sure');x.textContent='DELETE';return;}
-      if(clip&&clip.id===m.id){clip.stored=false;clip.gone=true;clearTimeout(sT);}await db('meta','readwrite',s=>s.delete(m.id));await db('data','readwrite',s=>s.delete(IDBKeyRange.bound(m.id+':',m.id+';')));d.remove();};
+      if(clip&&clip.id===m.id)empty();await db('meta','readwrite',s=>s.delete(m.id));await db('data','readwrite',s=>s.delete(IDBKeyRange.bound(m.id+':',m.id+';')));dirty(true);d.remove();which();};
     const n=document.createElement('button');n.className='ed';n.setAttribute('aria-label','Rename '+m.name);n.innerHTML='<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>';
     n.onclick=()=>{const t=document.createElement('input');t.value=m.name;t.maxLength=60;t.enterKeyHint='done';t.setAttribute('aria-label','Clip name');let over=false;
       const end=keep=>{if(over)return;over=true;const v=t.value.trim();if(keep&&v&&v!==m.name)rename(m,v).then(()=>{s.textContent=v;}).catch(()=>toast('Could not save that name.'));t.replaceWith(b);n.disabled=false;};
       t.onblur=()=>end(true);t.onkeydown=e=>{if(e.key==='Enter')end(true);if(e.key==='Escape')end(false);};b.replaceWith(t);n.disabled=true;t.focus();t.select();};
     d.append(b,n,x);L.append(d);}}
-async function rename(m,v){m.name=v;if(clip&&clip.id===m.id){clip.name=v;clearTimeout(sT);}
-  const now=await db('meta','readonly',s=>s.get(m.id));if(now)await db('meta','readwrite',s=>s.put(clip&&clip.id===m.id&&clip.stored?meta():{...now,name:v}));}
+async function rename(m,v){m.name=v;dirty(true);if(clip&&clip.id===m.id){clip.name=v;clearTimeout(sT);}
+  const now=await db('meta','readonly',s=>s.get(m.id));if(now)await db('meta','readwrite',s=>s.put(clip&&clip.id===m.id&&clip.stored?meta():{...now,name:v}));which();}
+// take the current video off the deck
+function empty(){job++;if(worker){worker.terminate();worker=null;}if(clip){clip.stored=false;clip.gone=true;}clearTimeout(sT);prog('');$('hear').classList.add('hidden');
+  if(hand)letGo();on=false;clip=null;vel=null;pos=0;shelf.length=0;uncover();send({load:{F:null,n:0},on:false});const u=vid.src;vid.removeAttribute('src');vid.load();if(u.startsWith('blob:'))URL.revokeObjectURL(u);
+  setRate(1);drawCues();trimUI();playUI();$('empty').classList.remove('hidden');which();}
+
+/* sessions, saved and opened as zips the VBM-16 way: stored, not squeezed, so a big one never has to fit in memory */
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+async function crc(b,tick){let c=0xFFFFFFFF;for(let o=0;o<b.size;o+=4<<20){const u=new Uint8Array(await b.slice(o,o+(4<<20)).arrayBuffer());for(let i=0;i<u.length;i++)c=CRC[(c^u[i])&255]^(c>>>8);tick(u.length);await new Promise(r=>setTimeout(r,0));}return(c^0xFFFFFFFF)>>>0;}
+async function makeZip(ents,tick){const te=new TextEncoder(),out=[],cd=[];let off=0,done=0;const all=ents.reduce((a,e)=>a+e.data.size,0)||1;
+  if(all>0xF0000000)throw Error('it is over 4 GB');
+  const head=(sig,len,o,sum,sz,nl)=>{const h=new DataView(new ArrayBuffer(len));h.setUint32(0,sig,true);let p=4;if(len===46){h.setUint16(4,20,true);p=6;}h.setUint16(p,20,true);h.setUint16(p+2,0x0800,true);h.setUint16(p+8,0x5C21,true);h.setUint32(p+10,sum,true);h.setUint32(p+14,sz,true);h.setUint32(p+18,sz,true);h.setUint16(p+22,nl,true);if(len===46)h.setUint32(42,o,true);return h.buffer;};
+  for(const{name,data}of ents){const n=te.encode(name),sum=await crc(data,b=>{done+=b;tick(done/all);});out.push(head(0x04034b50,30,0,sum,data.size,n.length),n,data);cd.push(head(0x02014b50,46,off,sum,data.size,n.length),n);off+=30+n.length+data.size;}
+  const z=new DataView(new ArrayBuffer(22));z.setUint32(0,0x06054b50,true);z.setUint16(8,ents.length,true);z.setUint16(10,ents.length,true);z.setUint32(12,cd.reduce((a,b)=>a+b.byteLength,0),true);z.setUint32(16,off,true);
+  return new Blob([...out,...cd,z.buffer],{type:'application/zip'});}
+async function readZip(f){const tail=Math.min(f.size,65557),t=new DataView(await f.slice(f.size-tail).arrayBuffer());let e=-1;for(let i=tail-22;i>=0;i--)if(t.getUint32(i,true)===0x06054b50){e=i;break;}if(e<0)throw Error('it is not a zip');
+  const d=new DataView(await f.slice(t.getUint32(e+16,true),t.getUint32(e+16,true)+t.getUint32(e+12,true)).arrayBuffer()),m=new Map(),td=new TextDecoder();
+  for(let p=0;p+46<=d.byteLength&&d.getUint32(p,true)===0x02014b50;){const nl=d.getUint16(p+28,true);if(d.getUint16(p+10,true))throw Error('it was zipped again by another app. Use the one MUM saved');
+    m.set(td.decode(new Uint8Array(d.buffer,p+46,nl)),{at:d.getUint32(p+42,true),n:d.getUint32(p+20,true)});p+=46+nl+d.getUint16(p+30,true)+d.getUint16(p+32,true);}
+  return async name=>{const x=m.get(name);if(!x)return null;const h=new DataView(await f.slice(x.at,x.at+30).arrayBuffer()),a=x.at+30+h.getUint16(26,true)+h.getUint16(28,true);return f.slice(a,a+x.n);};}
+const wavHead=n=>{const h=new DataView(new ArrayBuffer(44)),w=(p,t)=>[...t].forEach((c,i)=>h.setUint8(p+i,c.charCodeAt(0)));w(0,'RIFF');h.setUint32(4,36+n*4,true);w(8,'WAVEfmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,2,true);h.setUint32(24,SR,true);h.setUint32(28,SR*4,true);h.setUint16(32,4,true);h.setUint16(34,16,true);w(36,'data');h.setUint32(40,n*4,true);return h.buffer;};
+const safe=n=>n.replace(/[^\p{L}\p{N} ._-]+/gu,'').trim().slice(0,40)||'MUM';
+let zip=null; // a packed session waiting for the tap that hands it over. Phones only allow that straight from a tap
+function packed(z){zip=z;const b=$('bSave');b.classList.toggle('rdy',!!z);b.textContent=z?'SAVE ZIP':'SAVE SESSION';}
+async function pack(){const name=$('sess').value.trim()||'My session';if(clip&&clip.stash)await clip.stash;await saveNow();const all=await clips();if(!all.length){toast('No videos in this session yet.');return;}
+  const b=$('bSave'),ents=[],list=[];b.disabled=true;b.textContent='PACKING';let failed;
+  try{for(const[i,m]of all.entries()){const v=await db('data','readonly',s=>s.get(m.id+':video'));if(!v)throw Error(m.name+' has no video');
+      const tag=String(i+1).padStart(2,'0')+'-'+safe(m.name),ext=/quicktime/.test(v.type)?'mov':/webm/.test(v.type)?'webm':'mp4',x={...m,video:'videos/'+tag+'.'+ext,type:v.type};delete x.id;x.current=!!clip&&clip.id===m.id;
+      ents.push({name:x.video,data:v});
+      if(m.cut){const w=[wavHead(m.n)];let at=0;while(at<m.n){const q=await db('data','readonly',s=>s.get(m.id+':'+at));if(!q)break;const o=new Int16Array(q[0].length*2);for(let k=0;k<q[0].length;k++){o[2*k]=q[0][k];o[2*k+1]=q[1][k];}w.push(new Blob([o]));at+=q[0].length;}
+        if(at>=m.n){x.vocals='vocals/'+tag+'.wav';ents.push({name:x.vocals,data:new Blob(w)});}else x.done=false;}
+      list.push(x);}
+    ents.unshift({name:'session.json',data:new Blob([JSON.stringify({app:'MUM',kind:'session',version:1,name,saved:new Date().toISOString(),clips:list})])});
+    const blob=await makeZip(ents,p=>{b.textContent='PACKING '+Math.round(p*100)+'%';});packed(new File([blob],safe(name)+'.mum.zip',{type:'application/zip'}));}
+  catch(e){failed=e;}
+  b.disabled=false;if(failed){packed(null);toast('Could not pack the session: '+(failed.message||failed.name),6000);}else toast('Packed. Tap SAVE ZIP to put it in Files.');}
+$('bSave').onclick=async()=>{if(!zip){pack();return;}const f=zip;
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});packed(null);dirty(false);toast('Session saved.');return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},6e4);packed(null);dirty(false);toast('Saving '+f.name);};
+let yes=null;function ask(m,label,go){$('ask').classList.toggle('hidden',!m);yes=go||null;if(m){$('ask').firstChild.textContent=m;$('bYes').textContent=label;}}
+$('bYes').onclick=()=>{const g=yes;ask();if(g)g();};$('bNo').onclick=()=>ask();
+const count=n=>n+(n===1?' video':' videos');
+async function wipe(ids){await db('meta','readwrite',s=>{ids.forEach(i=>s.delete(i));});await db('data','readwrite',s=>{ids.forEach(i=>s.delete(IDBKeyRange.bound(i+':',i+';')));});}
+$('bNew').onclick=async()=>{const all=await clips();const go=async()=>{empty();await wipe(all.map(m=>m.id));mem('Sess','My session');dirty(false);packed(null);lib();toast('New session.');};
+  if(all.length)ask((dirty()?'Not saved to a zip yet. ':'')+'Clear '+count(all.length)+' from this phone?','CLEAR',go);else go();};
+const pickZip=()=>$('fZip').click();$('bOpen2').onclick=pickZip;
+$('bOpen').onclick=async()=>{const all=await clips();if(all.length&&dirty())ask('This session is not saved to a zip yet. Opening another replaces it.','REPLACE',pickZip);else pickZip();};
+$('fZip').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)unpack(f);};
+// the new session is copied in completely before the old one goes, so a bad file or a full phone costs nothing
+async function unpack(f){lib();const born=[];toast('Opening '+f.name,6e5);
+  try{const get=await readZip(f),j=await get('session.json');let d;try{d=JSON.parse(await j.text());}catch(e){throw Error('it is not a MUM session');}
+    if(d.app!=='MUM'||!Array.isArray(d.clips)||!d.clips.length)throw Error('it is not a MUM session');
+    const old=(await clips()).map(m=>m.id),num=(v,a,b,z)=>Number.isFinite(+v)?Math.max(a,Math.min(b,+v)):z,base=Math.max(Date.now(),...old)+1;let cur=0;
+    for(const[i,x]of d.clips.entries()){const id=base+i,v=await get(String(x.video));if(!v)throw Error('a video is missing from it');born.push(id);toast('Opening '+(i+1)+' of '+d.clips.length,6e5);
+      const n=Math.floor(num(x.n,1,SR*MAXS,1)),m={id,name:String(x.name||'Video').slice(0,60),dur:n/SR,bpm:num(x.bpm,0,400,0),cues:[0,1,2,3].map(k=>{const q=(x.cues||[])[k];return q&&Number.isFinite(+q.t)?{t:num(q.t,0,n/SR,0),th:/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(q.th)?q.th:''}:null;}),done:false,off:Math.floor(num(x.off,0,SR*MAXS,0)),n,cut:!!x.cut,a:num(x.a,0,SR*MAXS,0),b:num(x.b,0,SR*MAXS,0),rate:num(x.rate,.5,1.5,1),range:[8,16,50].includes(x.range)?x.range:8,lock:x.lock!==false};
+      const type=/^video\/[\w.+-]+$/.test(x.type)?x.type:'video/mp4';const buf=new Blob([await v.arrayBuffer()],{type});await db('data','readwrite',s=>s.put(buf,id+':video'));
+      const w=m.cut&&x.vocals?await get(String(x.vocals)):null;
+      if(w&&w.size>=44+n*4){const step=SR*10;for(let at=0;at<n;at+=step){const q=new Int16Array(await w.slice(44+at*4,44+Math.min(n,at+step)*4).arrayBuffer()),k=q.length/2,l=new Int16Array(k),r=new Int16Array(k);for(let p=0;p<k;p++){l[p]=q[2*p];r[p]=q[2*p+1];}await db('data','readwrite',s=>s.put([l,r],id+':'+at));}m.done=true;}
+      if(x.current)cur=i;await db('meta','readwrite',s=>s.put(m));}
+    empty();await wipe(old);mem('Sess',String(d.name||'My session').slice(0,40));packed(null);dirty(false);const all=await clips();toast('Opened '+mem('Sess')+', '+count(all.length)+'.');openRec(all[cur]||all[0]);}
+  catch(e){await wipe(born).catch(()=>{});toast('Could not open that: '+(e&&(e.message||e.name)),7000);lib();}}
+$('sess').onchange=()=>{mem('Sess',$('sess').value.trim()||'My session');dirty(true);};$('sess').onkeydown=e=>{if(e.key==='Enter')e.target.blur();};
 $('bLib').onclick=lib;$('bClose').onclick=()=>$('lib').classList.add('hidden');
 
 /* transport */

@@ -1,5 +1,5 @@
 // MUM offline cache. Bump VERSION when the app files change, MODEL only when the big engine files change.
-const VERSION='mum-v0.4.4',MODEL='mum-model-2',BIG=/\/(vocals128\.onnx|ort(-gpu)?\.(js|wasm))$/;
+const VERSION='mum-v0.5.0',MODEL='mum-model-2',BIG=/\/(vocals128\.onnx|ort(-gpu)?\.(js|wasm))$/;
 const FILES=['./','index.html','deck.js','strip.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(VERSION).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('mum-')&&x!==VERSION&&x!==MODEL).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
