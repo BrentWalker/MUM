@@ -74,11 +74,11 @@ h1{margin:0 auto 0 0;align-self:center;font-size:clamp(20px,6.4vw,28px);font-wei
 #list .x{width:52px;color:var(--fire)}#list .x.sure{background:var(--fire);color:var(--ink);width:78px}
 #ver{flex:none;font-size:11px;color:var(--air);text-align:center}
 #scr,#disc{position:absolute;inset:0;width:100%;height:100%}#scr{object-fit:contain;background:#000;pointer-events:none}
-#disc{display:grid;place-items:center;touch-action:none;cursor:grab;--c:var(--water)}#disc.slip{--c:var(--fire)}
-#plat{position:relative;border-radius:50%;background:rgba(49,48,67,.22);pointer-events:none}#disc.held #plat{background:rgba(49,48,67,.32)}
-#plat svg{position:absolute;inset:0;width:100%;height:100%;stroke:var(--c);overflow:visible}
+#disc{overflow:hidden;touch-action:none;cursor:grab;--c:var(--water)}#disc.slip{--c:var(--fire)}
+#plat{position:absolute;border-radius:50%;background:rgba(49,48,67,.4);opacity:.5;transition:opacity .15s;pointer-events:none}#disc.held #plat{opacity:.8}
+#plat svg{position:absolute;inset:0;width:100%;height:100%;stroke:var(--c);fill:none;overflow:visible}#rim{will-change:transform}
 .arm{position:absolute;left:50%;top:0;width:0;height:50%;transform-origin:0 100%;will-change:transform}
-.arm::before{content:"";position:absolute;left:-3.5px;width:7px;top:2%;height:66%;border-radius:4px;background:var(--c)}
+.arm::before{content:"";position:absolute;left:-3.5px;width:7px;top:1%;height:37%;border-radius:4px;background:var(--c)}
 #ghost::before{left:-1.5px;width:0;border-radius:0;background:none;border-left:3px dotted var(--w)}#disc:not(.held) #ghost,#disc:not(.slip) #ghost{display:none}
 #thumb{position:absolute;left:-31px;top:-31px;width:62px;height:62px;border-radius:50%;border:2px solid var(--w);background:rgba(255,255,255,.28);pointer-events:none}#disc:not(.held) #thumb{display:none}
 #fx3.slip{background:var(--fire)}
@@ -135,7 +135,7 @@ let pos=0,posAt=0,on=false,bend=0,erase=false;
 const st={rate:1,range:8,lock:true,full:false};
 const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 // what MUM was doing, kept so a sudden stop can be traced
-const V='0.4.1';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
+const V='0.4.2';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
 function phase(p){try{if(p)localStorage.mumPhase=p;else delete localStorage.mumPhase;}catch(e){}}
 phase('');
 const phaseNow=()=>worker?'stripping':on?'playing':clip?'idle':'';
@@ -400,12 +400,13 @@ let taps=[];$('bBpm').onpointerdown=()=>{if(!clip)return;const t=performance.now
   if(taps.length>3){clip.bpm=Math.round(600000/((t-taps[0])/(taps.length-1))/st.rate)/10;setRate(st.rate);}};
 
 /* vinyl. The third effects button: tap for vinyl (carries on from where you let go), hold for slip (lands where the track would have been).
-   The record turns once every 1.8 seconds of sound, like a real 33, so it stays under your thumb */
+   The record is twice as wide as the video window, with only its left edge showing over the right third.
+   It turns once every 3.6 seconds of sound: half the speed of a real 33 for twice the size, so the edge moves at the same pace and stays under your thumb */
 let scr=0,hand=null,cover=null;
-const REV=1.8*SR,DISC=$('disc'),SC=$('scr');
-{let s='';for(let r=39.5,i=0;r<97;r+=4,i++)s+=`<circle cx="100" cy="100" r="${r}" stroke-width="${i%5?.45:.7}" ${i%5?'stroke-opacity=".4"':'style="stroke:#fff" stroke-opacity=".55"'}/>`;
-$('plat').insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 200 200"><path d="M100 100L172 31A100 100 0 0 1 195 69zM100 100L28 169A100 100 0 0 1 5 131z" fill="#fff" fill-opacity=".09" stroke="none"/>${s}<circle cx="100" cy="100" r="29" stroke-width="1.5"/><circle cx="100" cy="100" r="99" stroke-width="2"/><circle cx="100" cy="100" r="2.2" style="fill:var(--c)" stroke="none"/></svg>`);}
-const size=()=>{const d=Math.floor(Math.min($('vw').clientWidth,$('vw').clientHeight)*.93);$('plat').style.width=$('plat').style.height=d+'px';};
+const REV=3.6*SR,DISC=$('disc'),SC=$('scr');
+{let s='';for(let r=61,i=0;r<93;r+=2.4,i++)s+=`<circle cx="100" cy="100" r="${r}" stroke-width="${i%5?.25:.4}" ${i%5?'stroke-opacity=".45"':'style="stroke:#fff" stroke-opacity=".5"'}/>`;
+$('plat').insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 200 200"><path d="M100 100L2.200 79.200A100 100 0 0 1 10.100 56.200z" fill="#fff" fill-opacity=".1" stroke="none"/>${s}<circle cx="100" cy="100" r="99.500" stroke-width="1"/></svg><svg id="rim" viewBox="0 0 200 200"><circle cx="100" cy="100" r="96" stroke-width="2" stroke-dasharray="1 5.702"/></svg>`);}
+const size=()=>{const w=$('vw').clientWidth,d=Math.floor(Math.min(w,$('vw').clientHeight)*1.86),p=$('plat').style;p.width=p.height=d+'px';p.left=Math.round(w*2/3)+'px';p.top=`calc(50% - ${d/2}px)`;};
 new ResizeObserver(size).observe($('vw'));
 function setScr(m){if(hand)letGo();scr=m;DISC.classList.toggle('hidden',!m);DISC.classList.toggle('slip',m===2);const b=$('fx3');b.classList.toggle('on',!!m);b.classList.toggle('slip',m===2);b.textContent=m===2?'SLIP':'VINYL';b.setAttribute('aria-pressed',!!m);
   if(m)size();else{for(const f of shelf)f.c.width=f.c.height=0;shelf.length=0;}}
@@ -423,15 +424,15 @@ function picture(){const t=(now()+clip.off)/SR;let f=null,d=1e9;for(const q of s
   if(f&&f!==shown&&(d<.6||!shown)){if(SC.width!==f.c.width||SC.height!==f.c.height){SC.width=f.c.width;SC.height=f.c.height;}SC.getContext('2d').drawImage(f.c,0,0);SC.classList.remove('hidden');shown=f;}
   const p=performance.now();if(d>.09&&!(scr===2&&on)&&!vid.seeking&&p-askAt>140){askAt=p;vid.onseeked=()=>{vid.onseeked=null;shown=null;keep(vid.currentTime);};vseek(t);}} // off the shelf: fetch that one
 function turn(){if(!clip)return;
-  if(scr){$('arm').style.transform=`rotate(${now()/REV*360%360}deg)`;if(hand&&scr===2)$('ghost').style.transform=`rotate(${slipNow()/REV*360%360}deg)`;}
+  if(scr){$('rim').style.transform=$('arm').style.transform=`rotate(${(now()/REV*360-90)%360}deg)`;if(hand&&scr===2)$('ghost').style.transform=`rotate(${(slipNow()/REV*360-90)%360}deg)`;}
   if(hand)picture();
   else if(cover){const p=performance.now();if(p>cover.till||(!vid.seeking&&!rolling&&frames>cover.f&&Math.abs(vid.currentTime-(now()+clip.off)/SR)<.2))uncover();}}
 const at=e=>{const r=$('plat').getBoundingClientRect();return[e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2];},thumb=e=>{const r=DISC.getBoundingClientRect();$('thumb').style.transform=`translate(${e.clientX-r.left}px,${e.clientY-r.top}px)`;};
 DISC.onpointerdown=async e=>{if(!clip||hand)return;DISC.setPointerCapture(e.pointerId);const h={id:e.pointerId,p:at(e),mv:0};thumb(e);
   if(!node){try{await audio();}catch(x){return;}}
   hand=h;DISC.classList.add('held');slipP=pos=now();posAt=performance.now();vel=0;dropAt=0;clearTimeout(rollT);vid.onseeked=null;rolling=0;uncover();send({grab:1});};
-DISC.onpointermove=e=>{if(!hand||e.pointerId!==hand.id)return;const[x,y]=at(e),[a,b]=hand.p,r=Math.hypot(x,y),cr=a*y-b*x;
-  hand.mv+=(Math.min(r,Math.hypot(a,b))>=45?Math.atan2(cr,a*x+b*y):cr/Math.max(45,r)**2)/(2*Math.PI)*REV;hand.p=[x,y];send({move:hand.mv});thumb(e);};
+DISC.onpointermove=e=>{if(!hand||e.pointerId!==hand.id)return;const[x,y]=at(e),[a,b]=hand.p,r=Math.hypot(x,y),R=$('plat').clientWidth/2;
+  hand.mv+=Math.atan2(a*y-b*x,a*x+b*y)*Math.max(1,r/R)/(2*Math.PI)*REV;hand.p=[x,y];send({move:hand.mv});thumb(e);};
 function letGo(){if(!hand)return;const slip=scr===2,under=slip&&on;if(slip){pos=slipNow();vel=null;}else pos=now();posAt=dropAt=performance.now();hand=null;DISC.classList.remove('held');send({drop:slip});
   if(under||SC.classList.contains('hidden')){uncover();if(under)return;}else cover={f:frames,till:performance.now()+1200};
   gap=500;vAt=fAt=performance.now();const t=(pos+clip.off)/SR;if(on)vroll(t+.12);else vseek(t);}
