@@ -1,15 +1,19 @@
-// The turntable. Key lock off: plain varispeed. Key lock on: WSOLA time stretch, pitch stays put.
+// The turntable. Key lock off: plain varispeed. Key lock on: WSOLA time stretch, pitch stays put. Hand on the record: it follows the thumb, backwards too.
 const W=1764,HS=882,SR=440;
 class Deck extends AudioWorkletProcessor{
   constructor(){super();this.F=this.V=null;this.n=0;this.pos=0;this.on=false;this.rate=1;this.bend=0;this.lock=true;this.full=false;
     this.win=new Float32Array(W);for(let i=0;i<W;i++)this.win[i]=.5-.5*Math.cos(2*Math.PI*i/W);
     this.tl=new Float32Array(HS);this.tr=new Float32Array(HS);this.hl=new Float32Array(HS);this.hr=new Float32Array(HS);this.hi=HS;this.prev=-1;
     this.ll=this.lr=0;this.dl=this.dr=0;this.brk=false;this.tick=0;
+    this.hand=false;this.tgt=this.mv=this.vel=this.slip=this.g=0;this.spin=0;
     this.port.onmessage=e=>{const m=e.data;
-      if(m.load){this.F=m.load.F;this.n=m.load.n;this.V=[new Int16Array(this.n),new Int16Array(this.n)];this.done=new Uint8Array(Math.ceil(this.n/HS)+1);this.pos=0;this.on=false;this.cut();}
+      if(m.load){this.F=m.load.F;this.n=m.load.n;this.V=[new Int16Array(this.n),new Int16Array(this.n)];this.done=new Uint8Array(Math.ceil(this.n/HS)+1);this.pos=0;this.on=false;this.hand=false;this.spin=0;this.cut();}
       if('F'in m){this.F=m.F;this.cut();} // the full track comes and goes, the vocals stay
       if(m.part){this.V[0].set(m.part.L,m.part.at);this.V[1].set(m.part.R,m.part.at);const a=Math.floor(m.part.at/HS),b=Math.ceil((m.part.at+m.part.L.length)/HS);this.done.fill(1,a,b);}
-      if('seek'in m){this.pos=Math.max(0,Math.min(this.n-1,m.seek));this.cut();}
+      if('seek'in m){this.pos=Math.max(0,Math.min(this.n-1,m.seek));this.tgt=this.slip=this.pos;this.spin=0;this.cut();}
+      if('grab'in m){this.hand=true;this.vel=this.spin?this.vel:this.on?this.rate:0;this.tgt=this.slip=this.pos;this.mv=0;this.spin=0;this.g=1;this.cut();}
+      if('move'in m&&this.hand){this.tgt+=m.move-this.mv;this.mv=m.move;}
+      if('drop'in m&&this.hand){this.hand=false;if(m.drop){this.pos=this.slip;}else this.spin=6000;this.cut();}
       if('on'in m){this.on=m.on;if(m.on)this.cut();}
       if('rate'in m)this.rate=m.rate;
       if('bend'in m)this.bend=m.bend;
@@ -36,16 +40,24 @@ class Deck extends AudioWorkletProcessor{
     return b+.5*f*(d-a+f*(2*a-5*b+4*d-e+f*(3*(b-d)+e-a)));}
   process(_,out){const l=out[0][0],r=out[0][1]||l,N=l.length,sp=this.rate*(1+this.bend);
     for(let i=0;i<N;i++){let a=0,b=0;
-      if(this.on&&this.n){
+      if(this.hand&&this.n){ // a quick, damped chase after the thumb. It goes quiet as the record stops
+        const k=.0025;this.vel+=(this.tgt-this.pos)*k*k-2*k*this.vel;this.vel=Math.max(-20,Math.min(20,this.vel));this.pos+=this.vel;
+        if(this.pos<0||this.pos>this.n-1){this.pos=Math.max(0,Math.min(this.n-1,this.pos));this.vel=0;this.tgt=Math.max(0,Math.min(this.n-1,this.tgt));}
+        this.g+=(Math.min(1,Math.abs(this.vel)*6)-this.g)*.01;a=this.cub(0,this.pos)*this.g;b=this.cub(1,this.pos)*this.g;
+        if(this.on)this.slip=Math.min(this.n-1,this.slip+sp);}
+      else if(this.spin&&this.n){ // let go: the platter pulls it back up to speed, or to a stop
+        this.vel+=((this.on?sp:0)-this.vel)*.0009;this.pos=Math.max(0,Math.min(this.n-1,this.pos+this.vel));
+        this.g+=(Math.min(1,Math.abs(this.vel)*6)-this.g)*.01;a=this.cub(0,this.pos)*this.g;b=this.cub(1,this.pos)*this.g;if(!--this.spin)this.cut();}
+      else if(this.on&&this.n){
         if(this.lock){if(this.hi>=HS)this.hop();a=this.hl[this.hi];b=this.hr[this.hi];this.hi++;}
         else{a=this.cub(0,this.pos);b=this.cub(1,this.pos);}
         this.pos+=sp;if(this.pos>=this.n){this.pos=this.n-1;this.on=false;this.brk=true;}}
       // smooth over every jump, so cues never click
-      if(this.brk||(!this.on&&(this.ll||this.lr))){if(this.brk||!this.off){this.dl=this.ll-a;this.dr=this.lr-b;}this.brk=false;this.off=!this.on;}
-      if(this.on)this.off=false;
+      if(this.brk||(!this.on&&!this.hand&&!this.spin&&(this.ll||this.lr))){if(this.brk||!this.off){this.dl=this.ll-a;this.dr=this.lr-b;}this.brk=false;this.off=!this.on;}
+      if(this.on||this.hand||this.spin)this.off=false;
       a+=this.dl;b+=this.dr;this.dl*=.985;this.dr*=.985;if(Math.abs(this.dl)<1e-5)this.dl=0;if(Math.abs(this.dr)<1e-5)this.dr=0;
       this.ll=l[i]=a;this.lr=r[i]=b;}
-    if((this.tick+=N)>1000){this.tick=0;this.port.postMessage({pos:this.pos,on:this.on});}
+    if((this.tick+=N)>(this.hand?500:1000)){this.tick=0;this.port.postMessage({pos:this.pos,on:this.on,vel:this.hand||this.spin?this.vel:null,slip:this.slip});}
     return true;}
 }
 registerProcessor('deck',Deck);
