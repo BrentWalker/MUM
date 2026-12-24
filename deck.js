@@ -1,5 +1,5 @@
 // The turntable. Key lock off: plain varispeed. Key lock on: WSOLA time stretch, pitch stays put. Hand on the record: it follows the thumb, backwards too.
-const W=1764,HS=882,SR=440;
+const W=1764,HS=882,SR=440,PULL=1/22050;
 class Deck extends AudioWorkletProcessor{
   constructor(){super();this.F=this.V=null;this.n=0;this.pos=0;this.on=false;this.rate=1;this.bend=0;this.lock=true;this.full=false;
     this.win=new Float32Array(W);for(let i=0;i<W;i++)this.win[i]=.5-.5*Math.cos(2*Math.PI*i/W);
@@ -13,7 +13,7 @@ class Deck extends AudioWorkletProcessor{
       if('seek'in m){this.pos=Math.max(0,Math.min(this.n-1,m.seek));this.tgt=this.slip=this.pos;this.spin=0;this.cut();}
       if('grab'in m){this.hand=true;this.vel=this.spin?this.vel:this.on?this.rate:0;this.tgt=this.slip=this.pos;this.mv=0;this.spin=0;this.g=1;this.cut();}
       if('move'in m&&this.hand){this.tgt+=m.move-this.mv;this.mv=m.move;}
-      if('drop'in m&&this.hand){this.hand=false;if(m.drop){this.pos=this.slip;}else this.spin=6000;this.cut();}
+      if('drop'in m&&this.hand){this.hand=false;if(m.drop){this.pos=this.slip;}else this.spin=176400;this.cut();}
       if('on'in m){this.on=m.on;if(m.on)this.cut();}
       if('rate'in m)this.rate=m.rate;
       if('bend'in m)this.bend=m.bend;
@@ -45,8 +45,8 @@ class Deck extends AudioWorkletProcessor{
         if(this.pos<0||this.pos>this.n-1){this.pos=Math.max(0,Math.min(this.n-1,this.pos));this.vel=0;this.tgt=Math.max(0,Math.min(this.n-1,this.tgt));}
         this.g+=(Math.min(1,Math.abs(this.vel)*6)-this.g)*.01;a=this.cub(0,this.pos)*this.g;b=this.cub(1,this.pos)*this.g;
         if(this.on)this.slip=Math.min(this.n-1,this.slip+sp);}
-      else if(this.spin&&this.n){ // let go: the platter pulls it back up to speed, or to a stop
-        this.vel+=((this.on?sp:0)-this.vel)*.0009;this.pos=Math.max(0,Math.min(this.n-1,this.pos+this.vel));
+      else if(this.spin&&this.n){ // let go: the record keeps the push from the hand, and the platter drags it back to speed, or to a stop. PULL is copied in index.html
+        const q=(this.on?sp:0)-this.vel,m=Math.abs(q);this.vel+=Math.sign(q)*Math.min(m,PULL*(1+1.2*m)*Math.min(1,m/.15+.06));if(m<.004)this.spin=1;this.pos=Math.max(0,Math.min(this.n-1,this.pos+this.vel));
         this.g+=(Math.min(1,Math.abs(this.vel)*6)-this.g)*.01;a=this.cub(0,this.pos)*this.g;b=this.cub(1,this.pos)*this.g;if(!--this.spin)this.cut();}
       else if(this.on&&this.n){
         if(this.lock){if(this.hi>=HS)this.hop();a=this.hl[this.hi];b=this.hr[this.hi];this.hi++;}

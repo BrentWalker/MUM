@@ -144,7 +144,7 @@ let pos=0,posAt=0,on=false,bend=0,erase=false;
 const st={rate:1,range:8,lock:true,full:false};
 const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 // what MUM was doing, kept so a sudden stop can be traced
-const V='0.5.1';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
+const V='0.5.2';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
 function phase(p){try{if(p)localStorage.mumPhase=p;else delete localStorage.mumPhase;}catch(e){}}
 phase('');
 const phaseNow=()=>worker?'stripping':on?'playing':clip?'idle':'';
@@ -213,7 +213,7 @@ function wake2(t,p){
 let kickAt=0;
 function follow(){
   if(!clip||document.hidden)return;const t=((hand&&scr===2?slipNow():now())+clip.off)/SR,e=t-vid.currentTime,p=performance.now();
-  if(hand&&!(scr===2&&on)){vAt=fAt=p;if(!vid.paused)vid.pause();return;} // the thumb has the picture
+  if((hand&&!(scr===2&&on))||coast){vAt=fAt=p;if(!vid.paused)vid.pause();return;} // the thumb has the picture
   if(on){if(t>=vend()){if(!vid.paused)vid.pause();vAt=fAt=p;return;}
     if(rolling||wake2(t,p)||p-loading<4000)return;if(vid.paused||vid.ended){vAt=fAt=p;vroll(t+.05);return;}
     if(Math.abs(e)>.35){if((!vid.seeking||p-lastSeek>1500)&&p-lastSeek>gap){gap=Math.min(6000,gap*2);vseek(t+.08);}}
@@ -228,10 +228,10 @@ function playUI(){phase(phaseNow());$('bPlay').classList.toggle('on',on);$('bPla
   if(on&&navigator.wakeLock&&!wake)navigator.wakeLock.request('screen').then(w=>{wake=w;w.onrelease=()=>wake=null;}).catch(()=>{});}
 async function setPlay(v,seek){if(!clip)return;const c=clip;await audio();if(c!==clip)return;
   if(seek===undefined&&v&&now()>=clip.n-2)seek=0;
-  const m={on:v};if(seek!==undefined){m.seek=seek;pos=seek;}else pos=now();
+  const m={on:v};if(seek!==undefined){m.seek=seek;pos=seek;if(!hand){vel=null;if(coast)uncover();}}else pos=now();
   posAt=performance.now();on=v;send(m);if(seek!==undefined){gap=500;vAt=fAt=performance.now();if(v)vroll((seek+clip.off)/SR);else vseek((seek+clip.off)/SR);}
-  if(v&&seek===undefined&&vid.paused)vroll((now()+clip.off)/SR);playUI();}
-function seek(s){pos=Math.max(0,Math.min(clip.n-1,s));posAt=performance.now();send({seek:pos});}
+  if(v&&seek===undefined&&vid.paused&&!coast)vroll((now()+clip.off)/SR);playUI();}
+function seek(s){if(!hand){vel=null;coast=0;}pos=Math.max(0,Math.min(clip.n-1,s));posAt=performance.now();send({seek:pos});}
 
 /* storage: everything on the phone belongs to the one session being worked on, like VBM-16. Other sessions live in zip files */
 const mem=(k,v)=>{try{if(v===undefined)return localStorage['mum'+k];localStorage['mum'+k]=v;}catch(e){}};
@@ -494,7 +494,7 @@ let taps=[];$('bBpm').onpointerdown=()=>{if(!clip)return;const t=performance.now
 /* vinyl. The third effects button: tap for vinyl (carries on from where you let go), hold for slip (lands where the track would have been).
    The record is twice as wide as the video window, with only its left edge showing over the right third.
    It turns once every 3.6 seconds of sound: half the speed of a real 33 for twice the size, so the edge moves at the same pace and stays under your thumb */
-let scr=0,hand=null,cover=null;
+let scr=0,hand=null,cover=null,coast=0;
 const REV=3.6*SR,DISC=$('disc'),SC=$('scr');
 {let s='';for(let r=61,i=0;r<93;r+=2.4,i++)s+=`<circle cx="100" cy="100" r="${r}" stroke-width="${i%5?.25:.4}" ${i%5?'stroke-opacity=".45"':'style="stroke:#fff" stroke-opacity=".5"'}/>`;
 $('plat').insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 200 200"><path d="M100 100L2.200 79.200A100 100 0 0 1 10.100 56.200z" fill="#fff" fill-opacity=".1" stroke="none"/>${s}<circle cx="100" cy="100" r="99.500" stroke-width="1"/></svg><svg id="rim" viewBox="0 0 200 200"><circle cx="100" cy="100" r="96" stroke-width="2" stroke-dasharray="1 5.702"/></svg>`);}
@@ -510,14 +510,16 @@ function keep(t){if(!scr||!clip||!vid.videoWidth)return;const k=Math.round(t*30)
   if(shelf.length<SHELF){f={c:document.createElement('canvas')};const z=Math.min(1,400/Math.max(vid.videoWidth,vid.videoHeight));f.c.width=Math.max(2,Math.round(vid.videoWidth*z));f.c.height=Math.max(2,Math.round(vid.videoHeight*z));shelf.push(f);}
   else{const n=(now()+clip.off)/SR;f=shelf.reduce((a,b)=>Math.abs(b.t-n)>Math.abs(a.t-n)?b:a);}
   f.k=k;f.t=t;try{f.c.getContext('2d').drawImage(vid,0,0,f.c.width,f.c.height);}catch(e){}}
-function uncover(){cover=null;SC.classList.add('hidden');shown=null;}
+function uncover(){cover=null;coast=0;SC.classList.add('hidden');shown=null;}
 let shown=null,askAt=0;
-function picture(){const t=(now()+clip.off)/SR;let f=null,d=1e9;for(const q of shelf){const e=Math.abs(q.t-t);if(e<d){d=e;f=q;}}
+function picture(fetch=true){const t=(now()+clip.off)/SR;let f=null,d=1e9;for(const q of shelf){const e=Math.abs(q.t-t);if(e<d){d=e;f=q;}}
   if(f&&f!==shown&&(d<.6||!shown)){if(SC.width!==f.c.width||SC.height!==f.c.height){SC.width=f.c.width;SC.height=f.c.height;}SC.getContext('2d').drawImage(f.c,0,0);SC.classList.remove('hidden');shown=f;}
-  const p=performance.now();if(d>.09&&!(scr===2&&on)&&!vid.seeking&&p-askAt>140){askAt=p;vid.onseeked=()=>{vid.onseeked=null;shown=null;keep(vid.currentTime);};vseek(t);}} // off the shelf: fetch that one
+  const p=performance.now();if(fetch&&d>.09&&!(scr===2&&on)&&!vid.seeking&&p-askAt>140){askAt=p;vid.onseeked=()=>{vid.onseeked=null;shown=null;keep(vid.currentTime);};vseek(t);}} // off the shelf: fetch that one
 function turn(){if(!clip)return;
   if(scr){$('rim').style.transform=$('arm').style.transform=`rotate(${(now()/REV*360-90)%360}deg)`;if(hand&&scr===2)$('ghost').style.transform=`rotate(${(slipNow()/REV*360-90)%360}deg)`;}
   if(hand)picture();
+  else if(coast){picture(false);const p=performance.now(); // the video is already waiting where the record will come up to speed
+    if(vel===null||p>coast){coast=0;cover={f:frames,till:p+1200};const t=(now()+clip.off)/SR;if(on){if(!vid.seeking&&Math.abs(vid.currentTime-t)<.15)vid.play().catch(()=>{});else vroll(t+.12);}}}
   else if(cover){const p=performance.now();if(p>cover.till||(!vid.seeking&&!rolling&&frames>cover.f&&Math.abs(vid.currentTime-(now()+clip.off)/SR)<.2))uncover();}}
 const at=e=>{const r=$('plat').getBoundingClientRect();return[e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2];},thumb=e=>{const r=DISC.getBoundingClientRect();$('thumb').style.transform=`translate(${e.clientX-r.left}px,${e.clientY-r.top}px)`;};
 DISC.onpointerdown=async e=>{if(!clip||hand)return;DISC.setPointerCapture(e.pointerId);const h={id:e.pointerId,p:at(e),mv:0};thumb(e);
@@ -525,9 +527,12 @@ DISC.onpointerdown=async e=>{if(!clip||hand)return;DISC.setPointerCapture(e.poin
   hand=h;DISC.classList.add('held');slipP=pos=now();posAt=performance.now();vel=0;dropAt=0;clearTimeout(rollT);vid.onseeked=null;rolling=0;uncover();send({grab:1});};
 DISC.onpointermove=e=>{if(!hand||e.pointerId!==hand.id)return;const[x,y]=at(e),[a,b]=hand.p,r=Math.hypot(x,y),R=$('plat').clientWidth/2;
   hand.mv+=Math.atan2(a*y-b*x,a*x+b*y)*Math.max(1,r/R)/(2*Math.PI)*REV;hand.p=[x,y];send({move:hand.mv});thumb(e);};
-function letGo(){if(!hand)return;const slip=scr===2,under=slip&&on;if(slip){pos=slipNow();vel=null;}else pos=now();posAt=dropAt=performance.now();hand=null;DISC.classList.remove('held');send({drop:slip});
+// how far the record will travel before it is back at speed, by the same pull as deck.js
+function glide(v,to){let d=0;for(let i=0;i<800;i++){const q=to-v,m=Math.abs(q);if(m<.004)break;v+=Math.sign(q)*Math.min(m,220.5/22050*(1+1.2*m)*Math.min(1,m/.15+.06));d+=v*220.5;}return d;}
+function letGo(){if(!hand)return;const slip=scr===2,under=slip&&on,v=vel||0;if(slip){pos=slipNow();vel=null;}else pos=now();posAt=dropAt=performance.now();hand=null;DISC.classList.remove('held');send({drop:slip});
   if(under||SC.classList.contains('hidden')){uncover();if(under)return;}else cover={f:frames,till:performance.now()+1200};
-  gap=500;vAt=fAt=performance.now();const t=(pos+clip.off)/SR;if(on)vroll(t+.12);else vseek(t);}
+  gap=500;vAt=fAt=performance.now();if(!slip){coast=performance.now()+4200;cover=null;vel=v;vseek((Math.max(0,Math.min(clip.n-1,pos+glide(v,runs())))+clip.off)/SR+(on?.05:0));return;}
+  const t=(pos+clip.off)/SR;if(on)vroll(t+.12);else vseek(t);}
 DISC.onpointerup=DISC.onpointercancel=e=>{if(hand&&e.pointerId===hand.id)letGo();};
 
 /* cues */
@@ -601,7 +606,7 @@ db('meta','readonly',s=>s.getAllKeys()).then(async ids=>{if(!ids)return;const ha
 // come back to the last clip
 (async()=>{let id;try{id=+localStorage.mumLast;}catch(e){}if(!id)return;if(lastStop==='opening'){toast('MUM closed while opening your last clip. It is in the folder.',6000);return;}const m=await db('meta','readonly',s=>s.get(id)).catch(()=>null);if(m&&!job)openRec(m);})();
 if(location.hostname.endsWith('github.io')&&navigator.serviceWorker)navigator.serviceWorker.register('sw.js').catch(()=>{});
-if(location.hostname==='127.0.0.1')window.__t={shelf,get hand(){return hand},get scr(){return scr},get cover(){return cover},slipNow,get vel(){return vel},track,makeFx,get fx(){return fx},vid,get frames(){return frames},now,st,get clip(){return clip},get on(){return on},get err(){return now()/SR-vid.currentTime}};
+if(location.hostname==='127.0.0.1')window.__t={shelf,get hand(){return hand},get scr(){return scr},get cover(){return cover},get coast(){return coast},slipNow,get vel(){return vel},track,makeFx,get fx(){return fx},vid,get frames(){return frames},now,st,get clip(){return clip},get on(){return on},get err(){return now()/SR-vid.currentTime}};
 }
 </script>
 </body>
