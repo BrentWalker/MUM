@@ -14,12 +14,13 @@
 <meta name="theme-color" content="#313043">
 <style>
 :root{--ink:#313043;--slate:#424C60;--purple:#57556F;--air:#ADCFDE;--fire:#DC7B78;--water:#7EB3D2;--w:#fff;color-scheme:dark}
-*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}
+input{-webkit-user-select:text!important;user-select:text!important}
 html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--ink);color:var(--w);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;touch-action:manipulation}
 .hidden{display:none!important}
 #app{height:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:8px;padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left))}
 button{font:inherit;color:var(--w);background:var(--slate);border:0;border-radius:10px;padding:0 6px;font-size:12px;letter-spacing:.04em;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;touch-action:manipulation}
-button:active{filter:brightness(1.25)}
+button:active,button.dn{filter:brightness(1.25)}
 button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--w);outline-offset:2px}
 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 header{display:flex;gap:6px;align-items:stretch;height:38px;flex:none}
@@ -47,7 +48,7 @@ header{display:flex;gap:6px;align-items:stretch;height:38px;flex:none}
 #trim button{flex:0 0 52px;background:rgba(66,76,96,.92);color:var(--air)}#trim #bStrip{flex:1;font-size:14px;font-weight:700;background:var(--fire);color:var(--ink)}
 #vw{flex:1;min-height:0;position:relative;display:flex}
 .trim #over{height:46px;cursor:ew-resize}
-.nud{touch-action:none}.nud:active{background:var(--air);color:var(--ink)}
+.nud{touch-action:none}.nud:active,.nud.dn{background:var(--air);color:var(--ink)}
 .on{background:var(--water);color:var(--ink);font-weight:700}
 #bErase{color:var(--fire)}#bErase.on{background:var(--fire);color:var(--ink)}
 #bSrc{font-size:11px}#bSrc.on{background:var(--fire)}
@@ -74,7 +75,7 @@ header{display:flex;gap:6px;align-items:stretch;height:38px;flex:none}
 #list .nm small{color:var(--air);font-size:12px}
 #list .ed{width:48px;color:var(--air)}
 .lr{flex:none;display:flex;gap:6px;height:46px}.lr>*{flex:1}#lib #bClose{flex:0 0 48px}#bSave{flex:1.7;background:var(--water);color:var(--ink);font-weight:700}#bSave.rdy,#bYes{background:var(--fire);color:var(--ink);font-weight:700}#bNew{color:var(--fire)}#ask{height:auto;min-height:46px;align-items:center;font-size:13px}#ask span{flex:1.6}#ask button{height:46px}#bOpen2{height:44px;padding:0 16px;background:none;box-shadow:inset 0 0 0 1px var(--air);color:var(--air)}#list .cur{box-shadow:inset 0 0 0 2px var(--water)}
-#list input,#sess{flex:1;font:inherit;font-size:16px;color:var(--w);background:var(--ink);border:2px solid var(--air);border-radius:10px;padding:0 12px;outline:0;-webkit-user-select:text;user-select:text}
+#list input,#sess{flex:1;font:inherit;font-size:16px;color:var(--w);background:var(--ink);border:2px solid var(--air);border-radius:10px;padding:0 12px;outline:0}
 #list .x{width:52px;color:var(--fire)}#list .x.sure{background:var(--fire);color:var(--ink);width:78px}
 #ver{flex:none;font-size:11px;color:var(--air);text-align:center}
 #scr,#disc{position:absolute;inset:0;width:100%;height:100%}#scr{object-fit:contain;background:#000;pointer-events:none}
@@ -143,7 +144,7 @@ let pos=0,posAt=0,on=false,bend=0,erase=false;
 const st={rate:1,range:8,lock:true,full:false};
 const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 // what MUM was doing, kept so a sudden stop can be traced
-const V='0.5.0';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
+const V='0.5.1';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
 function phase(p){try{if(p)localStorage.mumPhase=p;else delete localStorage.mumPhase;}catch(e){}}
 phase('');
 const phaseNow=()=>worker?'stripping':on?'playing':clip?'idle':'';
@@ -581,6 +582,16 @@ let d=false,h=null;const go=e=>{const r=O.getBoundingClientRect(),s=Math.max(0,M
 O.onpointerdown=e=>{if(!clip)return;O.setPointerCapture(e.pointerId);d=true;h=null;if(clip.trim){const r=O.getBoundingClientRect(),x=e.clientX-r.left,da=Math.abs(clip.a/clip.n*r.width-x),db=Math.abs(clip.b/clip.n*r.width-x);if(Math.min(da,db)<24)h=da<db?'a':'b';}go(e);};O.onpointermove=e=>{if(d&&clip)go(e);};O.onpointerup=O.onpointercancel=()=>d=false;}
 addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('#lib'))return;if(e.code==='Space'){e.preventDefault();setPlay(!on);}else if(/^[1-4]$/.test(e.key)&&!e.repeat)cueB[e.key-1].onpointerdown();});
 addEventListener('contextmenu',e=>e.preventDefault());
+// no magnifying glass. An iPhone brings it up on a hold, or a tap then a hold, even where nothing can be selected, so the touch itself is
+// cancelled and buttons are pressed from here instead. The folder keeps normal touches for scrolling, except a quick second one. Name fields keep theirs
+{const isText=t=>t instanceof HTMLInputElement,held=new Map();let last=0;
+document.addEventListener('selectstart',e=>{if(!isText(e.target))e.preventDefault();},true);
+document.addEventListener('dragstart',e=>e.preventDefault(),true);
+document.addEventListener('touchstart',e=>{const t=e.target;if(isText(t))return;if(t.closest('#lib,#empty,#hear')&&performance.now()-last>400)return;
+  e.preventDefault();const b=t.closest('button');if(b)for(const f of e.changedTouches){held.set(f.identifier,b);b.classList.add('dn');}},{passive:false,capture:true});
+const done=ok=>e=>{last=performance.now();if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{});for(const f of e.changedTouches){const b=held.get(f.identifier);if(!b)continue;held.delete(f.identifier);b.classList.remove('dn');
+  const at=document.elementFromPoint(f.clientX,f.clientY);if(ok&&!b.disabled&&at&&at.closest('button')===b)b.click();}};
+document.addEventListener('touchend',done(true),true);document.addEventListener('touchcancel',done(false),true);}
 
 playUI();keyUI();setRate(1);draw();
 // clear out pieces of clips that never finished saving, so they don't sit on the phone
