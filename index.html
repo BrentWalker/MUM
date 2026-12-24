@@ -26,10 +26,11 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 header{display:flex;gap:6px;align-items:stretch;height:38px;flex:none}
 #bNext{flex:1;margin-right:auto;padding:0;background:none;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;letter-spacing:0;color:var(--air);line-height:1}
 #bNext b{font-size:clamp(20px,6.4vw,26px);font-weight:800;letter-spacing:.02em}#which{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:1.1;color:var(--w)}#which:empty{display:none}
-#bBpm{min-width:92px;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+#bBpm{min-width:86px;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
 #bBpm small{font-size:10px;font-weight:600;color:var(--air)}
 #bBpm.tap{background:var(--fire);color:var(--ink)}
-#bLib{width:52px;background:var(--fire);color:var(--ink)}
+#bCast{width:46px;color:var(--air)}#bCast.on{color:var(--ink)}#bCast.wait{animation:wait 1s ease-in-out infinite alternate}@keyframes wait{to{background:var(--water);color:var(--ink)}}
+#bLib{width:48px;background:var(--fire);color:var(--ink)}
 #stage{flex:1;position:relative;background:#000;border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
 #vid{width:100%;height:100%;object-fit:contain;display:block;background:#000}
 #waves{flex:none;background:var(--ink);position:relative}
@@ -98,6 +99,7 @@ header{display:flex;gap:6px;align-items:stretch;height:38px;flex:none}
   <header>
     <button id="bNext" aria-label="Next video in this session"><b>MUM</b><span id="which"></span></button>
     <button id="bBpm" aria-label="Tempo. Tap in time to set it"><span id="bpmV">--</span><small>BPM</small></button>
+    <button id="bCast" aria-label="Send the video to a big screen"><svg viewBox="0 0 24 24"><path d="M3 9V6a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-6M3 13a6 6 0 0 1 6 6M3 17a2 2 0 0 1 2 2"/></svg></button>
     <button id="bLib" aria-label="Load a video"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10v6M9 13h6"/></svg></button>
   </header>
   <div id="stage">
@@ -135,6 +137,7 @@ header{display:flex;gap:6px;align-items:stretch;height:38px;flex:none}
 </div></div>
 <div id="toast" class="hidden" role="status"></div>
 <input type="file" id="file" accept="video/*" class="hidden"><input type="file" id="fZip" accept=".zip,application/zip" class="hidden">
+<script src="cast.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),SR=44100,MAXS=600,BIN=441,vid=$('vid');
@@ -144,7 +147,7 @@ let pos=0,posAt=0,on=false,bend=0,erase=false;
 const st={rate:1,range:8,lock:true,full:false};
 const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 // what MUM was doing, kept so a sudden stop can be traced
-const V='0.1.0',mem=(k,v)=>{try{if(v===undefined)return localStorage['mum'+k];localStorage['mum'+k]=v;}catch(e){}},lastStop=mem('Phase')||'',phase=p=>mem('Phase',p);
+const V='0.2.0',mem=(k,v)=>{try{if(v===undefined)return localStorage['mum'+k];localStorage['mum'+k]=v;}catch(e){}},lastStop=mem('Phase')||'',phase=p=>mem('Phase',p);
 phase('');
 const phaseNow=()=>worker?'stripping':on?'playing':clip?'idle':'';
 addEventListener('pagehide',()=>phase(''));document.addEventListener('visibilitychange',()=>phase(document.hidden?'':phaseNow()));
@@ -197,7 +200,7 @@ function vroll(t){clearTimeout(rollT);const c=clip,go=()=>{clearTimeout(rollT);v
 let rolling=0;
 // count real pictures, since the clock can run while the picture is stuck
 let frames=0,seenF=0,fAt=0;const RV='requestVideoFrameCallback'in HTMLVideoElement.prototype;
-if(RV){let h;const arm=()=>{vid.cancelVideoFrameCallback(h);h=vid.requestVideoFrameCallback((_,m)=>{frames++;keep(m.mediaTime);arm();});};arm();vid.addEventListener('loadeddata',arm);}
+if(RV){let h;const arm=()=>{vid.cancelVideoFrameCallback(h);h=vid.requestVideoFrameCallback((_,m)=>{frames++;keep(m.mediaTime);beam();arm();});};arm();vid.addEventListener('loadeddata',arm);}
 // if the picture stops while the sound runs, wake it: first a restart in place, then a fresh load of the video
 let vT=-1,vAt=0,kicks=0,loading=-1e9;
 function wake2(t,p){
@@ -509,10 +512,10 @@ function keep(t){if(!scr||!clip||!vid.videoWidth)return;const k=Math.round(t*30)
   if(shelf.length<SHELF){f={c:document.createElement('canvas')};const z=Math.min(1,400/Math.max(vid.videoWidth,vid.videoHeight));f.c.width=Math.max(2,Math.round(vid.videoWidth*z));f.c.height=Math.max(2,Math.round(vid.videoHeight*z));shelf.push(f);}
   else{const n=(now()+clip.off)/SR;f=shelf.reduce((a,b)=>Math.abs(b.t-n)>Math.abs(a.t-n)?b:a);}
   f.k=k;f.t=t;try{f.c.getContext('2d').drawImage(vid,0,0,f.c.width,f.c.height);}catch(e){}}
-function uncover(){cover=null;coast=0;SC.classList.add('hidden');shown=null;}
+function uncover(){cover=null;coast=0;SC.classList.add('hidden');shown=null;beam();}
 let shown=null,askAt=0;
 function picture(fetch=true){const t=(now()+clip.off)/SR;let f=null,d=1e9;for(const q of shelf){const e=Math.abs(q.t-t);if(e<d){d=e;f=q;}}
-  if(f&&f!==shown&&(d<.6||!shown)){if(SC.width!==f.c.width||SC.height!==f.c.height){SC.width=f.c.width;SC.height=f.c.height;}SC.getContext('2d').drawImage(f.c,0,0);SC.classList.remove('hidden');shown=f;}
+  if(f&&f!==shown&&(d<.6||!shown)){if(SC.width!==f.c.width||SC.height!==f.c.height){SC.width=f.c.width;SC.height=f.c.height;}SC.getContext('2d').drawImage(f.c,0,0);SC.classList.remove('hidden');shown=f;beam();}
   const p=performance.now();if(fetch&&d>.09&&!(scr===2&&on)&&!vid.seeking&&p-askAt>140){askAt=p;vid.onseeked=()=>{vid.onseeked=null;shown=null;keep(vid.currentTime);};vseek(t);}} // off the shelf: fetch that one
 function turn(){if(!clip)return;
   if(scr){$('rim').style.transform=$('arm').style.transform=`rotate(${(now()/REV*360-90)%360}deg)`;if(hand&&scr===2)$('ghost').style.transform=`rotate(${(slipNow()/REV*360-90)%360}deg)`;}
@@ -535,6 +538,15 @@ function letGo(){if(!hand)return;const slip=scr===2,p=performance.now();
   if(slip){cover={f:frames,till:p+1200};vseek((pos+clip.off)/SR);}
   else{coast=p+4200;vseek((Math.max(0,Math.min(clip.n-1,pos+glide(vel,runs())))+clip.off)/SR+(on?.05:0));}}
 DISC.onpointerup=DISC.onpointercancel=e=>{if(hand&&e.pointerId===hand.id)letGo();};
+
+/* the big screen: a clean copy of the picture, scratching included, with no buttons or record on it */
+let air=null,airT=0;
+function beam(){if(!air||!vid.videoWidth)return;const src=SC.classList.contains('hidden')?vid:SC;if(src===vid&&vid.readyState<2)return;
+  const z=Math.min(1,1280/Math.max(vid.videoWidth,vid.videoHeight)),w=Math.round(vid.videoWidth*z/2)*2,h=Math.round(vid.videoHeight*z/2)*2;if(air.width!==w||air.height!==h){air.width=w;air.height=h;}
+  air.getContext('2d').drawImage(src,0,0,w,h);}
+BeatCast({app:'MUM',button:$('bCast'),stream:{
+  start(){air=document.createElement('canvas');air.width=720;air.height=1280;const g=air.getContext('2d');g.fillStyle=COL.ink;g.fillRect(0,0,720,1280);const s=air.captureStream(30);clearInterval(airT);airT=setInterval(beam,RV?400:40);beam();return s;}, // the slow beat keeps a still picture alive
+  stop(){clearInterval(airT);if(air)air.width=air.height=0;air=null;}}});
 
 /* cues */
 $('cues').innerHTML=[1,2,3,4].map(i=>`<button class="cue" aria-label="Cue ${i}"><b>${i}</b><span></span></button>`).join('')+`<button id="bErase" aria-label="Erase a cue"><svg viewBox="0 0 24 24"><path d="M8 20h12M5 14l8.5-8.5a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L11 20H8l-3-3a2 2 0 0 1 0-3zM9.5 9.5l6 6"/></svg></button>`;
@@ -586,14 +598,14 @@ Z.onpointermove=e=>{if(x0===undefined||!clip)return;seek(p0-(e.clientX-x0)/Z.cli
 const up=()=>{if(x0===undefined)return;x0=undefined;if(was)setPlay(true,now());};Z.onpointerup=up;Z.onpointercancel=up;
 let d=false,h=null;const go=e=>{const r=O.getBoundingClientRect(),s=Math.max(0,Math.min(clip.n,(e.clientX-r.left)/r.width*clip.n));if(h&&clip.trim){clip[h]=Math.round(s);trimUI();}else seek(s);};
 O.onpointerdown=e=>{if(!clip)return;O.setPointerCapture(e.pointerId);d=true;h=null;if(clip.trim){const r=O.getBoundingClientRect(),x=e.clientX-r.left,da=Math.abs(clip.a/clip.n*r.width-x),db=Math.abs(clip.b/clip.n*r.width-x);if(Math.min(da,db)<24)h=da<db?'a':'b';}go(e);};O.onpointermove=e=>{if(d&&clip)go(e);};O.onpointerup=O.onpointercancel=()=>d=false;}
-addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('#lib'))return;if(e.code==='Space'){e.preventDefault();setPlay(!on);}else if(/^[1-4]$/.test(e.key)&&!e.repeat)cueB[e.key-1].onpointerdown();});
+addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('#lib,#cast'))return;if(e.code==='Space'){e.preventDefault();setPlay(!on);}else if(/^[1-4]$/.test(e.key)&&!e.repeat)cueB[e.key-1].onpointerdown();});
 addEventListener('contextmenu',e=>e.preventDefault());
 // no magnifying glass. An iPhone brings it up on a hold, or a tap then a hold, even where nothing can be selected, so the touch itself is
 // cancelled and buttons are pressed from here instead. The folder keeps normal touches for scrolling, except a quick second one. Name fields keep theirs
 {const isText=t=>t instanceof HTMLInputElement,held=new Map();let last=0;
 document.addEventListener('selectstart',e=>{if(!isText(e.target))e.preventDefault();},true);
 document.addEventListener('dragstart',e=>e.preventDefault(),true);
-document.addEventListener('touchstart',e=>{const t=e.target;if(isText(t))return;if(t.closest('#lib,#empty,#hear')&&performance.now()-last>400)return;
+document.addEventListener('touchstart',e=>{const t=e.target;if(isText(t))return;if(t.closest('#lib,#empty,#hear,#cast')&&performance.now()-last>400)return;
   e.preventDefault();const b=t.closest('button');if(b)for(const f of e.changedTouches){held.set(f.identifier,b);b.classList.add('dn');}},{passive:false,capture:true});
 const done=ok=>e=>{last=performance.now();if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{});for(const f of e.changedTouches){const b=held.get(f.identifier);if(!b)continue;held.delete(f.identifier);b.classList.remove('dn');
   const at=document.elementFromPoint(f.clientX,f.clientY);if(ok&&!b.disabled&&at&&at.closest('button')===b)b.click();}};

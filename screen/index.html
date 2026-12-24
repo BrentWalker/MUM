@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BeatSmith big screen</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#313043">
+<link rel="icon" href="../icon-192.png">
+<style>
+:root{--ink:#313043;--slate:#424C60;--air:#ADCFDE;--fire:#DC7B78;--water:#7EB3D2;color-scheme:dark}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--ink);color:#fff;font:16px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+body.idle{cursor:none}
+#stage{position:fixed;inset:0;overflow:hidden}
+.feed{position:absolute;cursor:grab;touch-action:none}.feed:active{cursor:grabbing}
+.feed video{display:block;width:100%;height:100%;object-fit:fill;pointer-events:none}
+.feed i{position:absolute;width:22px;height:22px;border-radius:50%;background:var(--water);border:3px solid #fff;touch-action:none;opacity:0}
+.feed.sel i,.feed:hover i{opacity:1}.feed.sel::after,.feed:hover::after{content:"";position:absolute;inset:0;outline:2px solid var(--water);pointer-events:none}
+.idle .feed i,.idle .feed::after{opacity:0!important}
+.feed.lost video{opacity:.35}
+.feed i[data-c=nw]{left:-11px;top:-11px;cursor:nwse-resize}.feed i[data-c=se]{right:-11px;bottom:-11px;cursor:nwse-resize}.feed i[data-c=ne]{right:-11px;top:-11px;cursor:nesw-resize}.feed i[data-c=sw]{left:-11px;bottom:-11px;cursor:nesw-resize}
+#hello{position:fixed;inset:0;display:grid;place-content:center;gap:18px;text-align:center;padding:24px;pointer-events:none}
+#hello h1{margin:0;font-size:22px;color:var(--air)}#num{font-size:clamp(64px,15vw,190px);font-weight:800;line-height:1;letter-spacing:.04em}
+#hello p{margin:0 auto;max-width:46ch}
+#bar{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;padding:8px;border-radius:14px;background:rgba(66,76,96,.94);transition:opacity .2s;width:max-content;max-width:96vw;flex-wrap:wrap;justify-content:center}
+.idle #bar{opacity:0;pointer-events:none}
+#bar button{height:44px;padding:0 14px;border:0;border-radius:10px;background:var(--ink);color:#fff;font:700 13px ui-monospace,SFMono-Regular,Menlo,monospace;cursor:pointer}#bar button:hover{background:var(--water);color:var(--ink)}
+#bar span{padding:0 8px;font-size:14px;color:var(--air)}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="hello"><h1>BeatSmith big screen</h1><div id="num">... ...</div><p id="how">In MUM or VBM-16, tap the broadcast button and type this number.</p></div>
+<div id="bar"><span id="info"></span><button id="bSide">SIDE BY SIDE</button><button id="bPip">CORNER</button><button id="bFull">FULL SCREEN</button></div>
+<script src="../peerjs.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),stage=$('stage'),LOCAL=location.hostname==='127.0.0.1';
+const NET={...(LOCAL?{host:'127.0.0.1',port:9000,path:'/'}:{}),config:{iceServers:LOCAL?[]:[{urls:'stun:stun.l.google.com:19302'}]}};
+const load=(k,z)=>{try{return JSON.parse(localStorage[k])??z;}catch(e){return z;}},keep=(k,v)=>{try{localStorage[k]=JSON.stringify(v);}catch(e){}};
+// the number stays the same on this computer, so the phones only need it once
+let code=load('beatScreenCode',0);if(!/^\d{6}$/.test(code)){code=String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);keep('beatScreenCode',code);}
+const pretty=code.slice(0,3)+' '+code.slice(3);$('num').textContent=pretty;
+/* boxes. Places are kept as parts of the window, so they hold at any size: x and y of the center, h the height */
+const feeds=new Map(),spots=load('beatScreenSpots',{});let top=1;
+const HOME={MUM:{x:.74,y:.5,h:.86},'VBM-16':{x:.27,y:.5,h:.86}};
+const ratio=f=>f.v.videoWidth&&f.v.videoHeight?f.v.videoWidth/f.v.videoHeight:9/16;
+function put(f){const W=innerWidth,H=innerHeight,h=f.p.h*H,w=h*ratio(f);Object.assign(f.el.style,{width:w+'px',height:h+'px',left:f.p.x*W-w/2+'px',top:f.p.y*H-h/2+'px'});}
+const all=()=>[...feeds.values()],save=()=>{for(const f of all())spots[f.slot]=f.p;keep('beatScreenSpots',spots);};
+const front=f=>{f.el.style.zIndex=++top;for(const g of all())g.el.classList.toggle('sel',g===f);};
+function status(){const n=feeds.size;$('hello').hidden=n>0;$('info').textContent=pretty+(n?' | '+all().map(f=>f.slot+(f.lost?' lost':f.way?' '+f.way:'')).join(', '):'');}
+function side(){const L=all().sort((a,b)=>a.slot<b.slot?1:-1),n=L.length;L.forEach((f,i)=>{const w=.96/n*innerWidth,h=Math.min(.94,w/ratio(f)/innerHeight);f.p={x:(i+.5)/n,y:.5,h};put(f);});save();}
+function pip(){const L=all().sort((a,b)=>b.el.style.zIndex-a.el.style.zIndex);if(!L.length)return;const big=L[0],W=innerWidth,H=innerHeight;big.p={x:.5,y:.5,h:Math.min(1,W/ratio(big)/H)};put(big);
+  L.slice(1).forEach((f,i)=>{const h=.34,w=h*H*ratio(f)/W;f.p={x:1-w/2-.02-i*(w+.02),y:1-h/2-.03,h};put(f);f.el.style.zIndex=++top;});save();}
+function add(slot){const el=document.createElement('div'),v=document.createElement('video');el.className='feed';v.muted=true;v.autoplay=true;v.playsInline=true;el.append(v);
+  for(const c of['nw','ne','sw','se']){const i=document.createElement('i');i.dataset.c=c;el.append(i);}
+  const f={slot,el,v,p:spots[slot]||{...(HOME[slot]||{x:.5,y:.5,h:.6})}};stage.append(el);v.onresize=()=>put(f);v.onloadedmetadata=()=>put(f);put(f);front(f);
+  el.onpointerdown=e=>{e.preventDefault();front(f);el.setPointerCapture(e.pointerId);const W=innerWidth,H=innerHeight,c=e.target.dataset.c,s={...f.p},x0=e.clientX,y0=e.clientY,r=ratio(f);
+    const sx=c&&c[1]==='w'?-1:1,sy=c&&c[0]==='n'?-1:1,ax=s.x*W-sx*s.h*H*r/2,ay=s.y*H-sy*s.h*H/2; // the far corner stays put
+    el.onpointermove=m=>{if(c){const h=Math.max(60,Math.max((m.clientX-ax)*sx/r,(m.clientY-ay)*sy));f.p={h:h/H,x:(ax+sx*h*r/2)/W,y:(ay+sy*h/2)/H};}
+      else{let x=s.x+(m.clientX-x0)/W,y=s.y+(m.clientY-y0)/H;if(Math.abs(x-.5)<.008)x=.5;if(Math.abs(y-.5)<.012)y=.5;f.p={h:s.h,x:Math.max(0,Math.min(1,x)),y:Math.max(0,Math.min(1,y))};}put(f);};
+    el.onpointerup=el.onpointercancel=()=>{el.onpointermove=el.onpointerup=el.onpointercancel=null;save();};};
+  el.ondblclick=()=>{const full=Math.min(1,innerWidth/ratio(f)/innerHeight);if(f.back){f.p=f.back;f.back=null;}else{f.back=f.p;f.p={x:.5,y:.5,h:full};}put(f);save();};
+  el.addEventListener('wheel',e=>{e.preventDefault();f.p={...f.p,h:Math.max(.08,Math.min(4,f.p.h*Math.exp(-e.deltaY*.0015)))};put(f);save();},{passive:false});
+  return f;}
+/* phones coming in */
+function answer(c){const m=c.metadata||{},app=String(m.app||'Video').slice(0,20),dev=String(m.dev||c.peer);let f=all().find(g=>g.dev===dev)||all().find(g=>g.app===app&&g.lost);
+  if(!f){if(feeds.size>=6){c.close();return;}let slot=app,n=2;while(feeds.has(slot))slot=app+' '+n++;f=add(slot);f.app=app;feeds.set(slot,f);}
+  const old=f.call;f.dev=dev;f.call=c;f.way='';clearTimeout(f.gone);if(old&&old!==c)old.close();
+  c.answer();c.on('stream',s=>{if(f.call!==c)return;f.v.srcObject=s;f.v.play().catch(()=>{});for(const r of c.peerConnection.getReceivers()){try{r.jitterBufferTarget=0;}catch(e){}try{r.playoutDelayHint=0;}catch(e){}}});
+  const lose=()=>{if(f.call!==c||f.lost)return;f.lost=true;f.el.classList.add('lost');status();f.gone=setTimeout(()=>{f.el.remove();feeds.delete(f.slot);status();},8000);};
+  const back=()=>{if(f.call!==c)return;f.lost=false;f.el.classList.remove('lost');clearTimeout(f.gone);status();route(f,c);};
+  c.on('close',lose);const pc=c.peerConnection;pc.addEventListener('connectionstatechange',()=>{const s=pc.connectionState;if(s==='connected')back();else if(s==='failed'||s==='closed'||s==='disconnected')lose();});status();}
+// straight across the hotspot, or out through the internet and back
+async function route(f,c){try{const s=await c.peerConnection.getStats();let pair;s.forEach(r=>{if(r.type==='candidate-pair'&&r.state==='succeeded'&&(r.nominated||!pair))pair=r;});const a=pair&&s.get(pair.localCandidateId),b=pair&&s.get(pair.remoteCandidateId);
+  if(a&&b)f.way=[a,b].some(x=>x.candidateType==='srflx')?'over internet':'direct';}catch(e){}status();}
+let peer;const how=$('how'),HOW=how.textContent;
+function open(){if(peer)peer.destroy();const p=peer=new Peer('beatsmith-screen-'+code,NET);
+  p.on('open',()=>{how.textContent=HOW;});p.on('call',answer);p.on('disconnected',()=>{if(p===peer&&!p.destroyed)setTimeout(()=>{if(p===peer&&p.disconnected&&!p.destroyed)p.reconnect();},2000);});
+  p.on('error',e=>{if(p!==peer)return;if(e.type==='unavailable-id')how.textContent='This number is still open in another tab. Close it and this one will take over.';else if(e.type==='network'||e.type==='server-error'||e.type==='socket-error')how.textContent='No internet. This page needs it to find the phones.';else return;
+    if(!all().some(f=>!f.lost))setTimeout(()=>{if(p===peer)open();},4000);});}
+if(window.Peer)open();else how.textContent='The connection code did not load. Refresh the page.';
+/* the controls get out of the way for recording */
+let idle;const wake=()=>{document.body.classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>{if(feeds.size)document.body.classList.add('idle');},2500);};
+for(const e of['pointermove','pointerdown','keydown'])addEventListener(e,wake);wake();
+const full=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{});
+$('bSide').onclick=side;$('bPip').onclick=pip;$('bFull').onclick=full;addEventListener('keydown',e=>{if(e.key==='f'||e.key==='F')full();});
+stage.onpointerdown=e=>{if(e.target===stage)for(const f of all())f.el.classList.remove('sel');};addEventListener('resize',()=>all().forEach(put));
+if(navigator.wakeLock){const w=()=>{if(!document.hidden)navigator.wakeLock.request('screen').catch(()=>{});};w();document.addEventListener('visibilitychange',w);}
+status();if(LOCAL)window.__s={feeds};
+}
+</script>
+</body>
+</html>
