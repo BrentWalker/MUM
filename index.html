@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>MUM Mash Up Maker</title>
-<meta name="claude:search" content="A phone sized DJ deck for acapella videos. Load a video of someone rapping, trim it to the verse, it strips the beat and keeps the vocals, then you ride the tempo with a slider, nudge it, lock the key, fire four cue points and throw delays in time with the beat. Dark ink, slate and blue hardware look, with the video on top. Also called a vocal remover, stem splitter or acapella turntable.">
+<meta name="claude:search" content="A phone sized DJ deck for acapella videos. Load a video of someone rapping, trim it to the verse, it strips the beat and keeps the vocals, then you ride the tempo with a slider, nudge it, lock the key, fire four cue points, throw delays in time with the beat and scratch the video like a record. Videos are kept in sessions that save to a zip. Dark ink, slate and blue hardware look, with the video on top. Also called a vocal remover, stem splitter or acapella turntable.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -144,8 +144,7 @@ let pos=0,posAt=0,on=false,bend=0,erase=false;
 const st={rate:1,range:8,lock:true,full:false};
 const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 // what MUM was doing, kept so a sudden stop can be traced
-const V='0.5.2';let lastStop='';try{lastStop=localStorage.mumPhase||'';}catch(e){}
-function phase(p){try{if(p)localStorage.mumPhase=p;else delete localStorage.mumPhase;}catch(e){}}
+const V='0.1.0',mem=(k,v)=>{try{if(v===undefined)return localStorage['mum'+k];localStorage['mum'+k]=v;}catch(e){}},lastStop=mem('Phase')||'',phase=p=>mem('Phase',p);
 phase('');
 const phaseNow=()=>worker?'stripping':on?'playing':clip?'idle':'';
 addEventListener('pagehide',()=>phase(''));document.addEventListener('visibilitychange',()=>phase(document.hidden?'':phaseNow()));
@@ -234,7 +233,6 @@ async function setPlay(v,seek){if(!clip)return;const c=clip;await audio();if(c!=
 function seek(s){if(!hand){vel=null;coast=0;}pos=Math.max(0,Math.min(clip.n-1,s));posAt=performance.now();send({seek:pos});}
 
 /* storage: everything on the phone belongs to the one session being worked on, like VBM-16. Other sessions live in zip files */
-const mem=(k,v)=>{try{if(v===undefined)return localStorage['mum'+k];localStorage['mum'+k]=v;}catch(e){}};
 const dirty=v=>{if(v===undefined)return mem('Dirty')!=='0';mem('Dirty',v?1:0);if(v)packed(null);};
 const dbP=new Promise(r=>{try{const q=indexedDB.open('mum',1);q.onupgradeneeded=()=>{q.result.createObjectStore('meta',{keyPath:'id'});q.result.createObjectStore('data');};q.onsuccess=()=>r(q.result);q.onerror=()=>r(null);}catch(e){r(null);}});
 async function db(store,mode,f){const d=await dbP;if(!d)return null;return new Promise((r,j)=>{let q;const t=d.transaction(store,mode);try{q=f(t.objectStore(store));}catch(e){j(e);return;}t.oncomplete=()=>r(q&&q.result);t.onabort=t.onerror=()=>j(t.error);});}
@@ -244,7 +242,7 @@ let sT,quiet=false;function save(){if(!clip||!clip.stored||quiet)return;const m=
 
 /* load */
 // if the graphics chip ever takes the page down, the next load skips it
-const gpuFlag=v=>{try{if(v){if(gpuFlag()!=='no')localStorage.mumGpu=v;}else return localStorage.mumGpu;}catch(e){}};
+const gpuFlag=v=>{if(!v)return mem('Gpu');if(mem('Gpu')!=='no')mem('Gpu',v);};
 if(gpuFlag()==='try')gpuFlag('no');
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const i16=f=>{const o=new Int16Array(f.length);for(let i=0;i<f.length;i++)o[i]=Math.max(-1,Math.min(1,f[i]))*32767;return o;};
@@ -314,7 +312,7 @@ async function open(file,rec){
   try{await nodeP;}catch(e){if(ctx)ctx.close().catch(()=>{});node=ctx=nodeP=fx=null;bad('The sound engine did not start: '+(e&&e.message||e));return;}
   if(me!==job)return;
   const c={id:rec?rec.id:Date.now(),name:rec?rec.name:(file.name||'Video').replace(/\.\w+$/,''),file,cues:Array(4).fill(null),bpm:0,done:false,stored:false};
-  try{localStorage.mumLast=c.id;}catch(e){}
+  mem('Last',c.id);
   const got=[];let at=0;
   if(rec&&rec.cut){while(at<rec.n){const q=await db('data','readonly',s=>s.get(c.id+':'+at)).catch(()=>null);if(!q)break;got.push([q[0],q[1],at]);at+=q[0].length;}
     if(me!==job)return;}
@@ -333,7 +331,7 @@ async function open(file,rec){
 const cutTo=(a,q)=>{const o=new Int16Array(q.n);o.set(a.subarray(q.off,q.off+q.n));return o;};
 // put a sound on the deck
 function deck(c,L,R,off,rate){quiet=true;const n=L?L.length:c.n,N=Math.ceil(n/BIN);Object.assign(c,{off,n,hasF:!!L,pf:new Uint16Array(N),pv:new Uint16Array(N),upTo:0});if(L)peaks(L,R,0,c.pf);
-  hand=null;vel=null;slipP=0;$('disc').classList.remove('held');shelf.length=0;uncover();clip=c;pos=0;posAt=performance.now();on=false;playUI();send({load:{F:L?[L,R]:null,n},on:false});setRate(rate);send({lock:st.lock});keyUI();setSrc(false);drawCues();trimUI();which();quiet=false;c.last=JSON.stringify(meta());}
+  hand=null;vel=null;slipP=0;$('disc').classList.remove('held');clearShelf();uncover();clip=c;pos=0;posAt=performance.now();on=false;playUI();send({load:{F:L?[L,R]:null,n},on:false});setRate(rate);send({lock:st.lock});keyUI();setSrc(false);drawCues();trimUI();which();quiet=false;c.last=JSON.stringify(meta());}
 function part(c,l,r,at){peaks(l,r,at,c.pv);c.upTo=at+l.length;send({part:{L:l,R:r,at}});}
 function trimUI(){const t=!!(clip&&clip.trim);$('trim').classList.toggle('hidden',!t);$('stage').classList.toggle('trim',t);if(t){$('bStrip').textContent='STRIP THE BEAT '+fmt(Math.abs(clip.b-clip.a)/SR);if(clip.stored)save();}}
 const edge=(x)=>{if(!clip||!clip.trim)return;const p=Math.round(now()),lo=Math.min(clip.a,clip.b),hi=Math.max(clip.a,clip.b);
@@ -343,7 +341,7 @@ function stash(c){c.stash=db('data','readwrite',s=>s.put(c.file,c.id+':video')).
 // split the vocals once, then keep them
 function strip(c,L,R,me,from=0){phase('stripping');
   if(!c.stored)stash(c);else if(!from){dirty(true);saveNow();}
-  let t0,dog,p0=from/c.n,full=false;const useGpu=!IOS&&gpuFlag()!=='no'; // on iPhone the processor is the steady choice
+  let t0,dog,full=false;const p0=from/c.n,useGpu=!IOS&&gpuFlag()!=='no'; // on iPhone the processor is the steady choice
   prog('Getting the vocal model',0);
   const w=worker=new Worker('./strip.js',{type:'module'}),mine=()=>me===job&&worker===w,end=()=>{clearTimeout(dog);w.terminate();if(worker===w)worker=null;};
   const fail=m=>{if(!mine())return;end();prog('');setSrc(true);toast('Could not strip the beat: '+m,6000);};
@@ -382,7 +380,7 @@ async function rename(m,v){m.name=v;dirty(true);if(clip&&clip.id===m.id){clip.na
   const now=await db('meta','readonly',s=>s.get(m.id));if(now)await db('meta','readwrite',s=>s.put(clip&&clip.id===m.id&&clip.stored?meta():{...now,name:v}));which();}
 // take the current video off the deck
 function empty(){job++;if(worker){worker.terminate();worker=null;}if(clip){clip.stored=false;clip.gone=true;}clearTimeout(sT);prog('');$('hear').classList.add('hidden');
-  if(hand)letGo();on=false;clip=null;vel=null;pos=0;shelf.length=0;uncover();send({load:{F:null,n:0},on:false});const u=vid.src;vid.removeAttribute('src');vid.load();if(u.startsWith('blob:'))URL.revokeObjectURL(u);
+  if(hand)letGo();on=false;clip=null;vel=null;pos=0;clearShelf();uncover();send({load:{F:null,n:0},on:false});const u=vid.src;vid.removeAttribute('src');vid.load();if(u.startsWith('blob:'))URL.revokeObjectURL(u);
   setRate(1);drawCues();trimUI();playUI();$('empty').classList.remove('hidden');which();}
 
 /* sessions, saved and opened as zips the VBM-16 way: stored, not squeezed, so a big one never has to fit in memory */
@@ -497,15 +495,16 @@ let taps=[];$('bBpm').onpointerdown=()=>{if(!clip)return;const t=performance.now
 let scr=0,hand=null,cover=null,coast=0;
 const REV=3.6*SR,DISC=$('disc'),SC=$('scr');
 {let s='';for(let r=61,i=0;r<93;r+=2.4,i++)s+=`<circle cx="100" cy="100" r="${r}" stroke-width="${i%5?.25:.4}" ${i%5?'stroke-opacity=".45"':'style="stroke:#fff" stroke-opacity=".5"'}/>`;
-$('plat').insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 200 200"><path d="M100 100L2.200 79.200A100 100 0 0 1 10.100 56.200z" fill="#fff" fill-opacity=".1" stroke="none"/>${s}<circle cx="100" cy="100" r="99.500" stroke-width="1"/></svg><svg id="rim" viewBox="0 0 200 200"><circle cx="100" cy="100" r="96" stroke-width="2" stroke-dasharray="1 5.702"/></svg>`);}
+$('plat').insertAdjacentHTML('afterbegin',`<svg viewBox="0 0 200 200"><path d="M100 100L2.2 79.2A100 100 0 0 1 10.1 56.2z" fill="#fff" fill-opacity=".1" stroke="none"/>${s}<circle cx="100" cy="100" r="99.5" stroke-width="1"/></svg><svg id="rim" viewBox="0 0 200 200"><circle cx="100" cy="100" r="96" stroke-width="2" stroke-dasharray="1 5.702"/></svg>`);}
 const size=()=>{const w=$('vw').clientWidth,d=Math.floor(Math.min(w,$('vw').clientHeight)*1.86),p=$('plat').style;p.width=p.height=d+'px';p.left=Math.round(w*2/3)+'px';p.top=`calc(50% - ${d/2}px)`;};
 new ResizeObserver(size).observe($('vw'));
 function setScr(m){if(hand)letGo();scr=m;DISC.classList.toggle('hidden',!m);DISC.classList.toggle('slip',m===2);const b=$('fx3');b.classList.toggle('on',!!m);b.classList.toggle('slip',m===2);b.textContent=m===2?'SLIP':'VINYL';b.setAttribute('aria-pressed',!!m);
-  if(m)size();else{for(const f of shelf)f.c.width=f.c.height=0;shelf.length=0;}}
+  if(m)size();else clearShelf();}
 {const b=$('fx3');let t=0,done=false;b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);done=false;t=setTimeout(()=>{done=true;setScr(scr===2?1:2);},450);};
 b.onpointerup=()=>{clearTimeout(t);if(!done)setScr(scr?0:1);done=true;};b.onpointercancel=()=>clearTimeout(t);b.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();setScr((scr+1)%3);}};}
 // a shelf of small pictures around the playhead, up to 30 a second, so scratching doesn't ask the phone to jump about in the video
 const shelf=[],SHELF=100;
+function clearShelf(){for(const f of shelf)f.c.width=f.c.height=0;shelf.length=0;} // hand the memory back now, not whenever the phone gets to it
 function keep(t){if(!scr||!clip||!vid.videoWidth)return;const k=Math.round(t*30);if(shelf.some(f=>f.k===k))return;let f;
   if(shelf.length<SHELF){f={c:document.createElement('canvas')};const z=Math.min(1,400/Math.max(vid.videoWidth,vid.videoHeight));f.c.width=Math.max(2,Math.round(vid.videoWidth*z));f.c.height=Math.max(2,Math.round(vid.videoHeight*z));shelf.push(f);}
   else{const n=(now()+clip.off)/SR;f=shelf.reduce((a,b)=>Math.abs(b.t-n)>Math.abs(a.t-n)?b:a);}
@@ -523,20 +522,22 @@ function turn(){if(!clip)return;
   else if(cover){const p=performance.now();if(p>cover.till||(!vid.seeking&&!rolling&&frames>cover.f&&Math.abs(vid.currentTime-(now()+clip.off)/SR)<.2))uncover();}}
 const at=e=>{const r=$('plat').getBoundingClientRect();return[e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2];},thumb=e=>{const r=DISC.getBoundingClientRect();$('thumb').style.transform=`translate(${e.clientX-r.left}px,${e.clientY-r.top}px)`;};
 DISC.onpointerdown=async e=>{if(!clip||hand)return;DISC.setPointerCapture(e.pointerId);const h={id:e.pointerId,p:at(e),mv:0};thumb(e);
-  if(!node){try{await audio();}catch(x){return;}}
+  if(!node){try{await audio();}catch(x){return;}if(!clip||hand||!DISC.hasPointerCapture(e.pointerId))return;} // lifted while the sound was starting
   hand=h;DISC.classList.add('held');slipP=pos=now();posAt=performance.now();vel=0;dropAt=0;clearTimeout(rollT);vid.onseeked=null;rolling=0;uncover();send({grab:1});};
 DISC.onpointermove=e=>{if(!hand||e.pointerId!==hand.id)return;const[x,y]=at(e),[a,b]=hand.p,r=Math.hypot(x,y),R=$('plat').clientWidth/2;
   hand.mv+=Math.atan2(a*y-b*x,a*x+b*y)*Math.max(1,r/R)/(2*Math.PI)*REV;hand.p=[x,y];send({move:hand.mv});thumb(e);};
 // how far the record will travel before it is back at speed, by the same pull as deck.js
 function glide(v,to){let d=0;for(let i=0;i<800;i++){const q=to-v,m=Math.abs(q);if(m<.004)break;v+=Math.sign(q)*Math.min(m,220.5/22050*(1+1.2*m)*Math.min(1,m/.15+.06));d+=v*220.5;}return d;}
-function letGo(){if(!hand)return;const slip=scr===2,under=slip&&on,v=vel||0;if(slip){pos=slipNow();vel=null;}else pos=now();posAt=dropAt=performance.now();hand=null;DISC.classList.remove('held');send({drop:slip});
-  if(under||SC.classList.contains('hidden')){uncover();if(under)return;}else cover={f:frames,till:performance.now()+1200};
-  gap=500;vAt=fAt=performance.now();if(!slip){coast=performance.now()+4200;cover=null;vel=v;vseek((Math.max(0,Math.min(clip.n-1,pos+glide(v,runs())))+clip.off)/SR+(on?.05:0));return;}
-  const t=(pos+clip.off)/SR;if(on)vroll(t+.12);else vseek(t);}
+function letGo(){if(!hand)return;const slip=scr===2,p=performance.now();
+  if(slip){pos=slipNow();vel=null;}else{pos=now();vel=vel||0;}
+  hand=null;DISC.classList.remove('held');send({drop:slip});posAt=dropAt=vAt=fAt=p;gap=500;
+  if(slip&&on){uncover();return;} // the video kept running underneath
+  if(slip){cover={f:frames,till:p+1200};vseek((pos+clip.off)/SR);}
+  else{coast=p+4200;vseek((Math.max(0,Math.min(clip.n-1,pos+glide(vel,runs())))+clip.off)/SR+(on?.05:0));}}
 DISC.onpointerup=DISC.onpointercancel=e=>{if(hand&&e.pointerId===hand.id)letGo();};
 
 /* cues */
-$('cues').innerHTML=[1,2,3,4].map(i=>`<button class="cue" aria-label="Cue ${i}"><b>${i}</b><span></span></button>`).join('')+`<button id="bErase" aria-label="Erase a cue"><svg viewBox="0 0 24 24"><path d="M8 20h12M5 14l8.500-8.500a2 2 0 0 1 2.800 0l3.200 3.200a2 2 0 0 1 0 2.800L11 20H8l-3-3a2 2 0 0 1 0-3zM9.500 9.500l6 6"/></svg></button>`;
+$('cues').innerHTML=[1,2,3,4].map(i=>`<button class="cue" aria-label="Cue ${i}"><b>${i}</b><span></span></button>`).join('')+`<button id="bErase" aria-label="Erase a cue"><svg viewBox="0 0 24 24"><path d="M8 20h12M5 14l8.5-8.5a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L11 20H8l-3-3a2 2 0 0 1 0-3zM9.5 9.5l6 6"/></svg></button>`;
 const cueB=[...document.querySelectorAll('.cue')];
 function drawCues(){cueB.forEach((b,i)=>{const c=clip&&clip.cues[i];b.classList.toggle('set',!!c);b.style.backgroundImage=c&&c.th?`url(${c.th})`:'';b.lastChild.textContent=c?Math.floor(c.t/60)+':'+(Math.floor(c.t%60*100)/100).toFixed(2).padStart(5,'0'):'';});}
 const setErase=v=>{erase=v;$('bErase').classList.toggle('on',v);$('cues').classList.toggle('er',v);};
@@ -604,7 +605,7 @@ const born=Date.now();
 db('meta','readonly',s=>s.getAllKeys()).then(async ids=>{if(!ids)return;const have=new Set(ids),keys=await db('data','readonly',s=>s.getAllKeys());
   const old=keys.filter(k=>{const i=+String(k).split(':')[0];return i<born-6e4&&!have.has(i);});if(old.length)await db('data','readwrite',s=>{old.forEach(k=>s.delete(k));});}).catch(()=>{});
 // come back to the last clip
-(async()=>{let id;try{id=+localStorage.mumLast;}catch(e){}if(!id)return;if(lastStop==='opening'){toast('MUM closed while opening your last clip. It is in the folder.',6000);return;}const m=await db('meta','readonly',s=>s.get(id)).catch(()=>null);if(m&&!job)openRec(m);})();
+(async()=>{const id=+mem('Last');if(!id)return;if(lastStop==='opening'){toast('MUM closed while opening your last clip. It is in the folder.',6000);return;}const m=await db('meta','readonly',s=>s.get(id)).catch(()=>null);if(m&&!job)openRec(m);})();
 if(location.hostname.endsWith('github.io')&&navigator.serviceWorker)navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(location.hostname==='127.0.0.1')window.__t={shelf,get hand(){return hand},get scr(){return scr},get cover(){return cover},get coast(){return coast},slipNow,get vel(){return vel},track,makeFx,get fx(){return fx},vid,get frames(){return frames},now,st,get clip(){return clip},get on(){return on},get err(){return now()/SR-vid.currentTime}};
 }

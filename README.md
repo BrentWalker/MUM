@@ -2,10 +2,29 @@
 
 Turns a video of someone rapping into an acapella you can play like a record. Load, trim, strip the beat, then ride it against a beat on another phone.
 
-- `index.html` the app, `deck.js` the turntable (key lock and varispeed), `strip.js` the vocal split
+App: https://brentwalker.github.io/MUM/ (add it to the home screen)
+
+## What it does
+
+- Strips the beat once, saves the vocals piece by piece, and picks up where it left off if it is closed
+- Tempo slider with 8, 16 and 50 percent ranges, fine steps, nudge, key lock
+- Four cue points: hold to drag one to an empty slot, or hold and tap the arrows to shift it
+- DELAY and DELAY 2X, in time with the BPM, while held
+- VINYL (tap) and SLIP (hold): scratch the video with a thumb
+- Sessions of several videos. Tap the title for the next one
+
+## Files
+
+- `index.html` the app, `deck.js` the turntable (key lock, varispeed, scratching), `strip.js` the vocal split, `sw.js` offline use
 - `vocals128.onnx` is the UVR MDX-Net 1_9703 vocal model, set to 128 frame sections so it needs half the memory, by Ultimate Vocal Remover (Anjok07, aufr33): credit UVR
 - `ort*` is ONNX Runtime Web 1.27 (MIT). `ort` runs on iPhones and iPads, `ort-gpu` is tried first on other devices that support WebGPU
 
-A session is a set of videos, each with its own trim, vocals, cues and tempo. The phone holds one session at a time. Saving makes a `.mum.zip` with `session.json`, the videos, and the stripped vocals as WAV files.
+## Sessions
 
-Everything runs on the phone. No video leaves it. The version number lives in two places: `V` in `index.html` and `VERSION` in `sw.js`. Bump both.
+The phone holds one session at a time. Saving makes a `.mum.zip` with `session.json`, the videos, and the stripped vocals as WAV files.
+
+## Versions
+
+The number lives in two places: `V` in `index.html` and `VERSION` in `sw.js`. Bump both. 0.1.0 is the first named version. The builds before it, numbered 0.1.1 to 0.5.2, were test builds.
+
+Everything runs on the phone. No video leaves it.
