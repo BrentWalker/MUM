@@ -1,5 +1,5 @@
-// Tries the graphics chip first, then the processor.
 // Strips the beat: runs the UVR MDX-Net vocal model over the clip in ~2.8 s sections (short ones keep memory low on phones), in a module worker.
+// Tries the graphics chip first, then the processor.
 const NF=6144,H=1024,FR=128,BINS=2048,C=H*(FR-1),T=NF/2,G=C-2*T,COMP=1.03;
 
 /* complex FFT of 6144 = 3 x 2048 */
