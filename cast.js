@@ -1,7 +1,7 @@
 // Sends an app's video window (picture only, no sound) to the big screen page on a computer. The same file is used by MUM and VBM-16.
 // The two sides find each other by a six digit number through PeerJS's free matching service. The picture itself goes from the phone to the computer.
 {const BASE=new URL('./',document.currentScript.src).href;
-window.BeatCast=({app,button,stream})=>{
+window.BeatCast=({app,button,stream,bitrate})=>{
   const LOCAL=location.hostname==='127.0.0.1',NET={...(LOCAL?{host:'127.0.0.1',port:9000,path:'/'}:{}),config:{iceServers:LOCAL?[]:[{urls:'stun:stun.l.google.com:19302'}]}};
   const dev=Math.random().toString(36).slice(2),store=v=>{try{if(v===undefined)return localStorage.beatScreen||'';localStorage.beatScreen=v;}catch(e){return'';}};
   let peer=null,call=null,media=null,want=false,timer=0,said='';
@@ -30,7 +30,7 @@ window.BeatCast=({app,button,stream})=>{
     say('Connecting');timer=setTimeout(()=>{if(call===c&&!c.live)again('The screen was found, but the picture cannot get through. Check that both are on the same hotspot.',2000);},12000);
     const pc=c.peerConnection;if(pc)pc.addEventListener('connectionstatechange',()=>{if(call!==c)return;const s=pc.connectionState;
       if(s==='connected'){c.live=true;clearTimeout(timer);say('On the big screen.',true);
-        for(const x of pc.getSenders())if(x.track&&x.getParameters){const p=x.getParameters();if(p.encodings&&p.encodings[0]){p.encodings[0].maxBitrate=8e6;p.encodings[0].maxFramerate=30;x.setParameters(p).catch(()=>{});}}
+        for(const x of pc.getSenders())if(x.track&&x.getParameters){const p=x.getParameters();if(p.encodings&&p.encodings[0]){p.encodings[0].maxBitrate=bitrate?bitrate():8e6;p.encodings[0].maxFramerate=30;x.setParameters(p).catch(()=>{});}}
         if(!sheet.hidden)setTimeout(()=>{if(call===c&&c.live)sheet.hidden=true;},900);}
       if(s==='failed'||s==='closed'||s==='disconnected'){c.live=false;again('Lost the screen. Reconnecting.',s==='disconnected'?4000:1500);}});
     c.on('close',()=>{if(call===c){c.live=false;again('Lost the screen. Reconnecting.');}});}

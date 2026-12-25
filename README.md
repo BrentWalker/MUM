@@ -9,6 +9,8 @@ App: https://brentwalker.github.io/MUM/ (add it to the home screen)
 - Strips the beat once, saves the vocals piece by piece, and picks up where it left off if it is closed
 - Tempo slider with 8, 16 and 50 percent ranges, fine steps, nudge, key lock
 - Four cue points: hold to drag one to an empty slot, or hold and tap the arrows to shift it
+- Master FX from VBM-16: LOW, MID and HIGH EQ, DRIVE and GLUE
+- A grab handle under the video to change its size
 - DELAY and DELAY 2X, in time with the BPM, while held
 - VINYL (tap) and SLIP (hold): scratch the video with a thumb
 - Sessions of several videos. Tap the title for the next one
