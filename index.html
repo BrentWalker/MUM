@@ -16,7 +16,7 @@
 :root{--ink:#313043;--slate:#424C60;--purple:#57556F;--air:#ADCFDE;--fire:#DC7B78;--water:#7EB3D2;--w:#fff;color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}
 input{-webkit-user-select:text!important;user-select:text!important}
-html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:var(--ink);color:var(--w);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;touch-action:manipulation}
+html,body{height:var(--tall,100%);margin:0;overflow:hidden;overscroll-behavior:none;background:var(--ink);color:var(--w);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;touch-action:manipulation}
 .hidden{display:none!important}
 #app{height:100%;max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:8px;padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left))}
 button{font:inherit;color:var(--w);background:var(--slate);border:0;border-radius:10px;padding:0 6px;font-size:12px;letter-spacing:.04em;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;touch-action:manipulation}
@@ -68,6 +68,7 @@ header{display:flex;gap:6px;align-items:stretch;height:54px;flex:none}
 .cue.hit{filter:brightness(1.6)}
 #app.cuing #bBack,#app.cuing #bFwd,#cues.mv .cue:not(.set){outline:1.5px dashed var(--air);outline-offset:-4px}.cue.over{background:var(--water)}.cue.drag{z-index:3;box-shadow:0 6px 16px rgba(0,0,0,.5)}
 #cues.er .cue.set::before{box-shadow:inset 0 0 0 2px var(--fire)}
+#lib,#cast{bottom:auto!important;height:var(--tall,100%)}
 #lib{position:fixed;inset:0;z-index:5;background:rgba(49,48,67,.94);display:flex;justify-content:center;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
 #lib>div{width:100%;max-width:536px;display:flex;flex-direction:column;gap:10px}
 #list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
@@ -148,7 +149,7 @@ let pos=0,posAt=0,on=false,bend=0,erase=false;
 const st={rate:1,range:8,lock:true,full:false};
 const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 // what MUM was doing, kept so a sudden stop can be traced
-const V='0.2.3',mem=(k,v)=>{try{if(v===undefined)return localStorage['mum'+k];localStorage['mum'+k]=v;}catch(e){}},lastStop=mem('Phase')||'',phase=p=>mem('Phase',p);
+const V='0.2.4',mem=(k,v)=>{try{if(v===undefined)return localStorage['mum'+k];localStorage['mum'+k]=v;}catch(e){}},lastStop=mem('Phase')||'',phase=p=>mem('Phase',p);
 phase('');
 const phaseNow=()=>worker?'stripping':on?'playing':clip?'idle':'';
 addEventListener('pagehide',()=>phase(''));document.addEventListener('visibilitychange',()=>phase(document.hidden?'':phaseNow()));
@@ -249,6 +250,8 @@ let sT,quiet=false;function save(){if(!clip||!clip.stored||quiet)return;const m=
 const gpuFlag=v=>{if(!v)return mem('Gpu');if(mem('Gpu')!=='no')mem('Gpu',v);};
 if(gpuFlag()==='try')gpuFlag('no');
 const IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+// opened from the home screen, an iPhone reports a page shorter than the screen by the height of the status bar, so go by the screen itself
+if(/iP(hone|od)/.test(navigator.userAgent)&&(navigator.standalone||matchMedia('(display-mode:standalone)').matches)){const tall=()=>{const up=matchMedia('(orientation:portrait)').matches;document.documentElement.style.setProperty('--tall',up?Math.max(innerHeight,screen.height)+'px':'100%');};tall();addEventListener('resize',tall);}
 const i16=f=>{const o=new Int16Array(f.length);for(let i=0;i<f.length;i++)o[i]=Math.max(-1,Math.min(1,f[i]))*32767;return o;};
 function listen(url){ // last resort: play the clip through once and record it. Needs a tap, or the phone refuses to play it out loud
   return new Promise((ok,no)=>{const v=document.createElement('video');v.playsInline=true;v.src=url;const L=[],R=[];let go=false,fin=false;
@@ -588,7 +591,8 @@ let drawn='';
 function draw(){requestAnimationFrame(draw);if(!Z.clientWidth||document.hidden)return;turn();const p=now();
   const k=[p|0,Z.clientWidth,O.clientHeight,st.full,clip&&[clip.id,clip.n,clip.upTo,clip.a,clip.b,clip.trim,clip.cues.map(c=>c&&c.t)]].join();if(k===drawn)return;drawn=k;
   const lo=clip&&clip.trim?Math.min(clip.a,clip.b):0,hi=clip&&clip.trim?Math.max(clip.a,clip.b):1e12;
-  {const[g,w,h]=fit(Z);if(clip){const bp=SPAN*SR/BIN/w;for(let x=0;x<w;x+=3){const a=Math.floor(p/BIN/bp/3)*3*bp+(x-w/2)*bp;if(a<0||a>=clip.pf.length)continue;const[v,d]=pk(a,a+3*bp),H=Math.max(1,v*(h-8)),off=(p/BIN/bp)%3;g.globalAlpha=a*BIN<lo||a*BIN>hi?.25:1;g.fillStyle=d?COL.air:COL.fire;g.fillRect(x-off,(h-H)/2,2,H);}
+  {const[g,w,h]=fit(Z);if(clip){const step=3*SPAN*SR/BIN/w,at=p/BIN/step; // bar number i always covers the same slice of sound, so its height can't change as it scrolls
+    for(let i=Math.floor(at-w/6)-1,z=at+w/6+1;i<z;i++){const a=Math.round(i*step),b=Math.round((i+1)*step);if(a<0||a>=clip.pf.length)continue;const[v,d]=pk(a,b),H=Math.max(1,v*(h-8));g.globalAlpha=a*BIN<lo||a*BIN>hi?.25:1;g.fillStyle=d?COL.air:COL.fire;g.fillRect(w/2+(i-at)*3,(h-H)/2,2,H);}
     g.globalAlpha=1;clip.cues.forEach((c,i)=>{if(!c)return;const x=w/2+(c.t*SR-p)/SR/SPAN*w;if(x<-14||x>w)return;g.fillStyle=COL.w;g.fillRect(x,0,1.5,h);g.fillStyle=COL.water;g.fillRect(x,0,14,14);g.fillStyle=COL.ink;g.font='700 11px monospace';g.fillText(i+1,x+4,11);});}
    g.fillStyle=COL.w;g.fillRect(w/2-1,0,2,h);}
   {const[g,w,h]=fit(O);g.fillStyle=COL.slate;g.fillRect(0,0,w,h);if(clip){const bp=clip.pf.length/w;for(let x=0;x<w;x+=2){const[v,d]=pk(x*bp,(x+2)*bp),H=Math.max(1,v*(h-4));g.fillStyle=d?COL.air:COL.fire;g.globalAlpha=clip.trim?(x*bp*BIN<lo||x*bp*BIN>hi?.25:1):x*bp*BIN<p?.45:1;g.fillRect(x,(h-H)/2,1.4,H);}g.globalAlpha=1;
