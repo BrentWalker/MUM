@@ -149,7 +149,7 @@ let pos=0,posAt=0,on=false,bend=0,erase=false;
 const st={rate:1,range:8,lock:true,full:false};
 const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 // what MUM was doing, kept so a sudden stop can be traced
-const V='0.2.4',mem=(k,v)=>{try{if(v===undefined)return localStorage['mum'+k];localStorage['mum'+k]=v;}catch(e){}},lastStop=mem('Phase')||'',phase=p=>mem('Phase',p);
+const V='0.2.5',mem=(k,v)=>{try{if(v===undefined)return localStorage['mum'+k];localStorage['mum'+k]=v;}catch(e){}},lastStop=mem('Phase')||'',phase=p=>mem('Phase',p);
 phase('');
 const phaseNow=()=>worker?'stripping':on?'playing':clip?'idle':'';
 addEventListener('pagehide',()=>phase(''));document.addEventListener('visibilitychange',()=>phase(document.hidden?'':phaseNow()));
@@ -430,7 +430,8 @@ async function wipe(ids){await db('meta','readwrite',s=>{ids.forEach(i=>s.delete
 $('bNew').onclick=async()=>{const all=await clips();const go=async()=>{empty();await wipe(all.map(m=>m.id));mem('Sess','My session');dirty(false);packed(null);lib();toast('New session.');};
   if(all.length)ask((dirty()?'Not saved to a zip yet. ':'')+'Clear '+count(all.length)+' from this phone?','CLEAR',go);else go();};
 const pickZip=()=>$('fZip').click();$('bOpen2').onclick=pickZip;
-$('bOpen').onclick=async()=>{const all=await clips();if(all.length&&dirty())ask('This session is not saved to a zip yet. Opening another replaces it.','REPLACE',pickZip);else pickZip();};
+// no waiting in here: an iPhone only opens the file picker in the same instant as the tap
+$('bOpen').onclick=()=>{if($('list').childElementCount&&dirty())ask('This session is not saved to a zip yet. Opening another replaces it.','REPLACE',pickZip);else pickZip();};
 $('fZip').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)unpack(f);};
 // the new session is copied in completely before the old one goes, so a bad file or a full phone costs nothing
 async function unpack(f){lib();const born=[];toast('Opening '+f.name,6e5);
