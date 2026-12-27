@@ -14,7 +14,7 @@ App: https://brentwalker.github.io/MUM/ (add it to the home screen)
 - DELAY and DELAY 2X, in time with the BPM, while held
 - VINYL (tap) and SLIP (hold): scratch the video with a thumb
 - Sessions of several videos. Tap the title for the next one
-- Big screen: sends just the video window, no sound, to a computer at https://brentwalker.github.io/MUM/screen/. VBM-16 can send to the same screen
+- Big screen: sends just the video window, no sound, to a computer at https://brentwalker.github.io/MUM/screen/. VBM-16 can send to the same screen. It can be added to a home screen as its own app, Broadcast
 
 ## Files
 

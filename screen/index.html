@@ -3,9 +3,15 @@
 <head>
 <meta charset="utf-8">
 <title>BeatSmith big screen</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#313043">
-<link rel="icon" href="../icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Broadcast">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 :root{--ink:#313043;--slate:#424C60;--air:#ADCFDE;--fire:#DC7B78;--water:#7EB3D2;color-scheme:dark}
 *{box-sizing:border-box;user-select:none;-webkit-user-select:none}
@@ -22,7 +28,7 @@ body.idle{cursor:none}
 #hello{position:fixed;inset:0;display:grid;place-content:center;gap:18px;text-align:center;padding:24px;pointer-events:none}
 #hello h1{margin:0;font-size:22px;color:var(--air)}#num{font-size:clamp(64px,15vw,190px);font-weight:800;line-height:1;letter-spacing:.04em}
 #hello p{margin:0 auto;max-width:46ch}
-#bar{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;padding:8px;border-radius:14px;background:rgba(66,76,96,.94);transition:opacity .2s;width:max-content;max-width:96vw;flex-wrap:wrap;justify-content:center}
+#bar{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:8px;align-items:center;padding:8px;border-radius:14px;background:rgba(66,76,96,.94);transition:opacity .2s;width:max-content;max-width:96vw;flex-wrap:wrap;justify-content:center}
 .idle #bar{opacity:0;pointer-events:none}
 #bar button{height:44px;padding:0 14px;border:0;border-radius:10px;background:var(--ink);color:#fff;font:700 13px ui-monospace,SFMono-Regular,Menlo,monospace;cursor:pointer}#bar button:hover{background:var(--water);color:var(--ink)}
 #bar span{padding:0 8px;font-size:14px;color:var(--air)}
@@ -86,7 +92,8 @@ if(window.Peer)open();else how.textContent='The connection code did not load. Re
 let idle;const wake=()=>{document.body.classList.remove('idle');clearTimeout(idle);idle=setTimeout(()=>{if(feeds.size)document.body.classList.add('idle');},2500);};
 for(const e of['pointermove','pointerdown','keydown'])addEventListener(e,wake);wake();
 const full=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{});
-$('bSide').onclick=side;$('bPip').onclick=pip;$('bFull').onclick=full;addEventListener('keydown',e=>{if(e.key==='f'||e.key==='F')full();});
+$('bSide').onclick=side;$('bPip').onclick=pip;$('bFull').onclick=full;$('bFull').hidden=!document.fullscreenEnabled||navigator.standalone===true; // from an iPhone or iPad home screen it is already full
+addEventListener('keydown',e=>{if(e.key==='f'||e.key==='F')full();});
 stage.onpointerdown=e=>{if(e.target===stage)for(const f of all())f.el.classList.remove('sel');};addEventListener('resize',()=>all().forEach(put));
 if(navigator.wakeLock){const w=()=>{if(!document.hidden)navigator.wakeLock.request('screen').catch(()=>{});};w();document.addEventListener('visibilitychange',w);}
 status();if(LOCAL)window.__s={feeds};
