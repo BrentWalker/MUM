@@ -68,7 +68,7 @@ header{display:flex;gap:6px;align-items:stretch;height:54px;flex:none}
 .cue.hit{filter:brightness(1.6)}
 #app.cuing #bBack,#app.cuing #bFwd,#cues.mv .cue:not(.set){outline:1.5px dashed var(--air);outline-offset:-4px}.cue.over{background:var(--water)}.cue.drag{z-index:3;box-shadow:0 6px 16px rgba(0,0,0,.5)}
 #cues.er .cue.set::before{box-shadow:inset 0 0 0 2px var(--fire)}
-#lib,#cast{bottom:auto!important;height:var(--tall,100%)}
+#lib,#cast,#ready{bottom:auto!important;height:var(--tall,100%)}
 #lib{position:fixed;inset:0;z-index:5;background:rgba(49,48,67,.94);display:flex;justify-content:center;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
 #lib>div{width:100%;max-width:536px;display:flex;flex-direction:column;gap:10px}
 #list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px}
@@ -78,7 +78,7 @@ header{display:flex;gap:6px;align-items:stretch;height:54px;flex:none}
 #list .nm small{color:var(--air);font-size:12px}
 #list .ed{width:48px;color:var(--air)}
 .lr{flex:none;display:flex;gap:6px;height:46px}.lr>*{flex:1}
-#lib #bClose{flex:0 0 48px}#bSave{flex:1.7;background:var(--water);color:var(--ink);font-weight:700}#bSave.rdy,#bYes{background:var(--fire);color:var(--ink);font-weight:700}#bNew{color:var(--fire)}
+#lib #bClose{flex:0 0 48px}#bSave{flex:1.7;background:var(--water);color:var(--ink);font-weight:700}#bYes{background:var(--fire);color:var(--ink);font-weight:700}#bNew{color:var(--fire)}
 #ask{height:auto;min-height:46px;align-items:center;font-size:13px}#ask span{flex:1.6}#ask button{height:46px}
 #bOpen2{height:44px;padding:0 16px;background:none;box-shadow:inset 0 0 0 1px var(--air);color:var(--air)}
 #list .cur{box-shadow:inset 0 0 0 2px var(--water)}
@@ -104,6 +104,8 @@ header{display:flex;gap:6px;align-items:stretch;height:54px;flex:none}
 .kn u::after{content:"";position:absolute;left:50%;top:3px;width:3px;height:10px;margin-left:-1.5px;border-radius:2px;background:var(--air);transform-origin:50% 12px;transform:rotate(var(--a,0deg))}.kn.f u::after{background:var(--fire)}.kn.w u::after{background:var(--water)}
 .kn b{font-size:10px;letter-spacing:.08em}.kn span{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.kn small{font-size:10px;color:var(--air)}.kn.cut span{color:var(--fire)}.kn.up span{color:var(--air)}.kn.dn{filter:brightness(1.2)}
 #pick{position:fixed;inset:0;z-index:7;display:grid;place-content:center;background:rgba(49,48,67,.8)}#pick>div{width:min(330px,88vw);display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:14px;border-radius:14px;background:var(--purple)}#pick b{grid-column:1/-1;font-size:14px;color:var(--air)}#pick button{height:46px;font-size:13px}
+/* the popup that hands over a packed session, the same as VBM-16 */
+#ready{position:fixed;inset:0;z-index:8;display:grid;place-items:center;padding:16px;background:rgba(49,48,67,.92)}#ready>div{width:100%;max-width:420px;padding:14px;border:1px solid var(--purple);border-radius:16px;background:var(--ink);text-align:center;font-size:14px}#ready p{margin:4px 0 12px;overflow-wrap:anywhere}#ready .row{height:46px}#ready button{flex:1;font-size:13px}#bHand{background:var(--water);color:var(--ink);font-weight:700}
 #toast{position:fixed;left:50%;top:calc(60px + env(safe-area-inset-top));transform:translateX(-50%);max-width:88vw;background:var(--air);color:var(--ink);font-size:13px;padding:10px 14px;border-radius:10px;z-index:9;text-align:center}
 #lib:not(.hidden)~#toast{top:auto;bottom:calc(150px + env(safe-area-inset-bottom))}
 @media(max-height:620px){#cues{height:calc(48px + var(--grow,0px))}.row{height:calc(42px + var(--grow,0px))}#zoom{height:40px}#app{gap:6px}}
@@ -153,6 +155,7 @@ header{display:flex;gap:6px;align-items:stretch;height:54px;flex:none}
   <div id="ver"></div>
 </div></div>
 <div id="pick" class="hidden"><div></div></div>
+<div id="ready" class="hidden" role="dialog" aria-labelledby="rTxt"><div><p id="rTxt" role="status"></p><div class="row"><button id="bHand">SAVE SESSION</button><button id="bShut">CLOSE</button></div></div></div>
 <div id="toast" class="hidden" role="status"></div>
 <input type="file" id="file" accept="video/*" class="hidden"><input type="file" id="fZip" accept=".zip,application/zip" class="hidden">
 <script src="cast.js"></script>
@@ -165,7 +168,7 @@ let pos=0,posAt=0,on=false,bend=0,erase=false;
 const st={rate:1,range:8,lock:true,full:false};
 const fmt=s=>{s=Math.max(0,s);return Math.floor(s/60)+':'+(s%60).toFixed(1).padStart(4,'0');};
 // what MUM was doing, kept so a sudden stop can be traced
-const V='0.3.5',mem=(k,v)=>{try{if(v===undefined)return localStorage['mum'+k];localStorage['mum'+k]=v;}catch(e){}},lastStop=mem('Phase')||'',phase=p=>mem('Phase',p);
+const V='0.3.6',mem=(k,v)=>{try{if(v===undefined)return localStorage['mum'+k];localStorage['mum'+k]=v;}catch(e){}},lastStop=mem('Phase')||'',phase=p=>mem('Phase',p);
 phase('');
 const phaseNow=()=>worker?'stripping':on?'playing':clip?'idle':'';
 addEventListener('pagehide',()=>phase(''));document.addEventListener('visibilitychange',()=>phase(document.hidden?'':phaseNow()));
@@ -269,7 +272,8 @@ async function setPlay(v,seek){if(!clip)return;const c=clip;await audio();if(c!=
 function seek(s){if(!hand){vel=null;coast=0;}pos=Math.max(0,Math.min(clip.n-1,s));posAt=performance.now();send({seek:pos});}
 
 /* storage: everything on the phone belongs to the one session being worked on, like VBM-16. Other sessions live in zip files */
-const dirty=v=>{if(v===undefined)return mem('Dirty')!=='0';mem('Dirty',v?1:0);if(v)packed(null);};
+let edits=0; // counts changes, so one made while a session is being saved still counts as unsaved
+const dirty=v=>{if(v===undefined)return mem('Dirty')!=='0';mem('Dirty',v?1:0);if(v)edits++;};
 const dbP=new Promise(r=>{try{const q=indexedDB.open('mum',1);q.onupgradeneeded=()=>{q.result.createObjectStore('meta',{keyPath:'id'});q.result.createObjectStore('data');};q.onsuccess=()=>r(q.result);q.onerror=()=>r(null);}catch(e){r(null);}});
 async function db(store,mode,f){const d=await dbP;if(!d)return null;return new Promise((r,j)=>{let q;const t=d.transaction(store,mode);try{q=f(t.objectStore(store));}catch(e){j(e);return;}t.oncomplete=()=>r(q&&q.result);t.onabort=t.onerror=()=>j(t.error);});}
 const meta=(c=clip)=>({id:c.id,name:c.name,dur:c.n/SR,bpm:c.bpm,cues:c.cues,done:c.done,off:c.off,n:c.n,cut:!c.trim,a:c.a,b:c.b,...(c===clip?{rate:st.rate,range:st.range,lock:st.lock}:{rate:1,range:8,lock:true})});
@@ -437,10 +441,9 @@ async function readZip(f){const tail=Math.min(f.size,65557),t=new DataView(await
   return async name=>{const x=m.get(name);if(!x)return null;const h=new DataView(await f.slice(x.at,x.at+30).arrayBuffer()),a=x.at+30+h.getUint16(26,true)+h.getUint16(28,true);return f.slice(a,a+x.n);};}
 const wavHead=n=>{const h=new DataView(new ArrayBuffer(44)),w=(p,t)=>[...t].forEach((c,i)=>h.setUint8(p+i,c.charCodeAt(0)));w(0,'RIFF');h.setUint32(4,36+n*4,true);w(8,'WAVEfmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,2,true);h.setUint32(24,SR,true);h.setUint32(28,SR*4,true);h.setUint16(32,4,true);h.setUint16(34,16,true);w(36,'data');h.setUint32(40,n*4,true);return h.buffer;};
 const safe=n=>n.replace(/[^\p{L}\p{N} ._-]+/gu,'').trim().slice(0,40)||'MUM';
-let zip=null; // a packed session waiting for the tap that hands it over. Phones only allow that straight from a tap
-function packed(z){zip=z;const b=$('bSave');b.classList.toggle('rdy',!!z);b.textContent=z?'SAVE ZIP':'SAVE SESSION';}
+let zip=null,zipAt=0; // the packed session in the popup, and the edit count when it was packed
 async function pack(){const name=$('sess').value.trim()||'My session';if(clip&&clip.stash)await clip.stash;await saveNow();const all=await clips();if(!all.length){toast('No videos in this session yet.');return;}
-  const b=$('bSave'),ents=[],list=[];b.disabled=true;b.textContent='PACKING';let failed;
+  const b=$('bSave'),ents=[],list=[],at0=edits;b.disabled=true;b.textContent='PACKING';let failed;
   try{for(const[i,m]of all.entries()){const v=await db('data','readonly',s=>s.get(m.id+':video'));if(!v)throw Error(m.name+' has no video');
       const tag=String(i+1).padStart(2,'0')+'-'+safe(m.name),ext=/quicktime/.test(v.type)?'mov':/webm/.test(v.type)?'webm':'mp4',x={...m,video:'videos/'+tag+'.'+ext,type:v.type};delete x.id;x.current=!!clip&&clip.id===m.id;
       ents.push({name:x.video,data:v});
@@ -448,18 +451,22 @@ async function pack(){const name=$('sess').value.trim()||'My session';if(clip&&c
         if(at>=m.n){x.vocals='vocals/'+tag+'.wav';ents.push({name:x.vocals,data:new Blob(w)});}else x.done=false;}
       list.push(x);}
     ents.unshift({name:'session.json',data:new Blob([JSON.stringify({app:'MUM',kind:'session',version:1,name,saved:new Date().toISOString(),master:M,clips:list})])});
-    const blob=await makeZip(ents,p=>{b.textContent='PACKING '+Math.round(p*100)+'%';});packed(new File([blob],safe(name)+'.mum.zip',{type:'application/zip'}));}
+    const blob=await makeZip(ents,p=>{b.textContent='PACKING '+Math.round(p*100)+'%';});zip=new File([blob],safe(name)+'.mum.zip',{type:'application/zip'});zipAt=at0;}
   catch(e){failed=e;}
-  b.disabled=false;if(failed){packed(null);toast('Could not pack the session: '+(failed.message||failed.name),6000);}else toast('Packed. Tap SAVE ZIP to put it in Files.');}
-$('bSave').onclick=async()=>{if(!zip){pack();return;}const f=zip;
-  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});packed(null);dirty(false);toast('Session saved.');return;}}catch(e){if(e&&e.name==='AbortError')return;}
-  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},6e4);packed(null);dirty(false);toast('Saving '+f.name);};
+  b.disabled=false;b.textContent='SAVE SESSION';if(failed){toast('Could not pack the session: '+(failed.message||failed.name),6000);return;}
+  $('rTxt').textContent=zip.name+' is ready.';$('ready').classList.remove('hidden');}
+$('bSave').onclick=pack;
+// phones only open the share sheet straight from a tap, so it has its own button. Anywhere else it downloads
+$('bHand').onclick=async()=>{const f=zip,say=t=>{$('rTxt').textContent=t;};if(!f)return;const kept=()=>{if(edits===zipAt)dirty(false);};
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});kept();say('SAVED');return;}}catch(e){if(e&&e.name==='AbortError'){say('CANCELLED');return;}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},6e4);kept();say('DOWNLOADING');};
+$('bShut').onclick=()=>{zip=null;$('ready').classList.add('hidden');};
 let yes=null;function ask(m,label,go){$('ask').classList.toggle('hidden',!m);yes=go||null;if(m){$('ask').firstChild.textContent=m;$('bYes').textContent=label;}}
 $('bYes').onclick=()=>{const g=yes;ask();if(g)g();};$('bNo').onclick=()=>ask();
 const count=n=>n+(n===1?' video':' videos');
 // take videos off the phone, with everything saved for them
 async function wipe(ids){await db('meta','readwrite',s=>{ids.forEach(i=>s.delete(i));});await db('data','readwrite',s=>{ids.forEach(i=>s.delete(IDBKeyRange.bound(i+':',i+';')));});}
-$('bNew').onclick=async()=>{const all=await clips();const go=async()=>{empty();await wipe(all.map(m=>m.id));setMst(safeMst());mem('Sess','My session');dirty(false);packed(null);lib();toast('New session.');};
+$('bNew').onclick=async()=>{const all=await clips();const go=async()=>{empty();await wipe(all.map(m=>m.id));setMst(safeMst());mem('Sess','My session');dirty(false);lib();toast('New session.');};
   if(all.length)ask((dirty()?'Not saved to a zip yet. ':'')+'Clear '+count(all.length)+' from this phone?','CLEAR',go);else go();};
 const pickZip=()=>$('fZip').click();$('bOpen2').onclick=pickZip;
 // no waiting in here: an iPhone only opens the file picker in the same instant as the tap
@@ -476,7 +483,7 @@ async function unpack(f){lib();const born=[];toast('Opening '+f.name,6e5);
       const w=m.cut&&x.vocals?await get(String(x.vocals)):null;
       if(w&&w.size>=44+n*4){const step=SR*10;for(let at=0;at<n;at+=step){const q=new Int16Array(await w.slice(44+at*4,44+Math.min(n,at+step)*4).arrayBuffer()),k=q.length/2,l=new Int16Array(k),r=new Int16Array(k);for(let p=0;p<k;p++){l[p]=q[2*p];r[p]=q[2*p+1];}await db('data','readwrite',s=>s.put([l,r],id+':'+at));}m.done=true;}
       if(x.current)cur=i;await db('meta','readwrite',s=>s.put(m));}
-    empty();await wipe(old);setMst(safeMst(d.master));mem('Sess',String(d.name||'My session').slice(0,40));packed(null);dirty(false);const all=await clips();toast('Opened '+mem('Sess')+', '+count(all.length)+'.');openRec(all[cur]||all[0]);}
+    empty();await wipe(old);setMst(safeMst(d.master));mem('Sess',String(d.name||'My session').slice(0,40));dirty(false);const all=await clips();toast('Opened '+mem('Sess')+', '+count(all.length)+'.');openRec(all[cur]||all[0]);}
   catch(e){await wipe(born).catch(()=>{});toast('Could not open that: '+(e&&(e.message||e.name)),7000);lib();}}
 $('sess').onchange=()=>{mem('Sess',$('sess').value.trim()||'My session');dirty(true);};$('sess').onkeydown=e=>{if(e.key==='Enter')e.target.blur();};
 $('bLib').onclick=lib;$('bClose').onclick=()=>$('lib').classList.add('hidden');
@@ -665,14 +672,14 @@ Z.onpointermove=e=>{if(x0===undefined||!clip)return;seek(p0-(e.clientX-x0)/Z.cli
 const up=()=>{if(x0===undefined)return;x0=undefined;if(was)setPlay(true,now());};Z.onpointerup=up;Z.onpointercancel=up;
 let d=false,h=null;const go=e=>{const r=O.getBoundingClientRect(),s=Math.max(0,Math.min(clip.n,(e.clientX-r.left)/r.width*clip.n));if(h&&clip.trim){clip[h]=Math.round(s);trimUI();}else seek(s);};
 O.onpointerdown=e=>{if(!clip)return;O.setPointerCapture(e.pointerId);d=true;h=null;if(clip.trim){const r=O.getBoundingClientRect(),x=e.clientX-r.left,da=Math.abs(clip.a/clip.n*r.width-x),db=Math.abs(clip.b/clip.n*r.width-x);if(Math.min(da,db)<24)h=da<db?'a':'b';}go(e);};O.onpointermove=e=>{if(d&&clip)go(e);};O.onpointerup=O.onpointercancel=()=>d=false;}
-addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('#lib,#cast'))return;if(e.code==='Space'){e.preventDefault();setPlay(!on);}else if(/^[1-4]$/.test(e.key)&&!e.repeat)cueB[e.key-1].onpointerdown();});
+addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('#lib,#cast,#ready'))return;if(e.code==='Space'){e.preventDefault();setPlay(!on);}else if(/^[1-4]$/.test(e.key)&&!e.repeat)cueB[e.key-1].onpointerdown();});
 addEventListener('contextmenu',e=>e.preventDefault());
 // no magnifying glass. An iPhone brings it up on a hold, or a tap then a hold, even where nothing can be selected, so the touch itself is
 // cancelled and buttons are pressed from here instead. The folder keeps normal touches for scrolling, except a quick second one. Name fields keep theirs
 {const isText=t=>t instanceof HTMLInputElement,held=new Map();let last=0;
 document.addEventListener('selectstart',e=>{if(!isText(e.target))e.preventDefault();},true);
 document.addEventListener('dragstart',e=>e.preventDefault(),true);
-document.addEventListener('touchstart',e=>{const t=e.target;if(isText(t))return;if(t.closest('#lib,#empty,#hear,#cast')&&performance.now()-last>400)return;
+document.addEventListener('touchstart',e=>{const t=e.target;if(isText(t))return;if(t.closest('#lib,#empty,#hear,#cast,#ready')&&performance.now()-last>400)return;
   e.preventDefault();const b=t.closest('button');if(b)for(const f of e.changedTouches){held.set(f.identifier,b);b.classList.add('dn');}},{passive:false,capture:true});
 const done=ok=>e=>{last=performance.now();if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{});for(const f of e.changedTouches){const b=held.get(f.identifier);if(!b)continue;held.delete(f.identifier);b.classList.remove('dn');
   const at=document.elementFromPoint(f.clientX,f.clientY);if(ok&&!b.disabled&&at&&at.closest('button')===b)b.click();}};
